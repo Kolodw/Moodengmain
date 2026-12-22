@@ -2952,6 +2952,9 @@ modules["Core/Recovery"] = function(app)
         ["GUI/Pilot"] = function()
             app.pilotUI,app.showPilot,app.pilotBottom=nil,nil,nil
         end,
+        ["GUI/CombatStatus"] = function()
+            if app.huntStatus then app.huntStatus.board.CanvasSize=app.px(0,409) end
+        end,
         ["GUI/HuntStatus"] = function()
             app.huntStatus=nil
         end,
@@ -4292,6 +4295,8 @@ modules["Core/Targets"] = function(app)
     local tracked, counts, blocked = {}, {}, setmetatable({}, {__mode = "k"})
     local liveDistance={}
     app.liveDistance=liveDistance
+    local encounters={}
+    app.bossEncounters=encounters
     local death
     local function watch(obj)
         if obj:IsA("Humanoid") then
@@ -4344,6 +4349,18 @@ modules["Core/Targets"] = function(app)
             if not root then continue end
             local distance = (root.Position - origin).Magnitude
             counts[entry] = (counts[entry] or 0) + 1
+            -- Match the map's normal boss list. Statistics have no role in target selection.
+            if entry.kind==2 then
+                local record=encounters[entry] or {defeats=0}
+                encounters[entry]=record
+                record.seen=now
+                if session.lock==hum then
+                    local _,_,playerRoot=character()
+                    if playerRoot and (playerRoot.Position-root.Position).Magnitude<=app.config.range then
+                        record.reached=now
+                    end
+                end
+            end
             if (blocked[hum] or 0)<=now and distance<(liveDistance[entry] or math.huge) then
                 liveDistance[entry]=distance
             end
@@ -4364,6 +4381,7 @@ modules["Core/Targets"] = function(app)
                 best, bestRank, bestDistance = target, rank, distance
             end
         end
+        app.lastEnemyScan=now
         counts[nearest] = count
         return (keep and keptRank == bestRank and keep) or best, otherSummon
     end
@@ -4379,8 +4397,11 @@ modules["Core/Targets"] = function(app)
         unlock()
         if not h then return end
         session.lock, session.lastHP, session.damageTime = h, h.Health, now
+        local record=h.Parent and encounters[byName[h.Parent.Name]]
+        if record then record.targeted=now end
         death = h.Died:Connect(function()
             if session.running and session.lock == h then
+                if record then record.defeats+=1 end
                 session.kills += 1
                 counter.Text = "ล้ม  "..session.kills
                 unlock()
@@ -13936,7 +13957,7 @@ modules["GUI/HuntStatus"] = function(app)
         local total=visibleText("BuffUi","Root","Detail","Total")
         buff.Text=detail and (detail..(total and "  ·  "..total or "")) or total or "เปิดหน้าบัฟในเกมเพื่อดูข้อมูล"
     end
-    local ui={}
+    local ui={board=board}
     function ui.refresh()
         local show=session.page==13 and session.showStatus==true
         local entering=show and not board.Visible
@@ -13962,6 +13983,196 @@ modules["GUI/HuntStatus"] = function(app)
     app.huntStatus=ui
 end
 -- END MODULE GUI/HuntStatus
+
+-- MODULE GUI/CombatStatus
+-- Session observations. Never issue travel, combat or dungeon commands from this panel.
+modules["GUI/CombatStatus"] = function(app)
+    if not app.huntStatus then return end
+    local board=app.huntStatus.board
+    local C,px,dim,session=app.C,app.px,app.dim,app.session
+    local function box(id,y,h)
+        return app.frame(board,id,px(0,y),dim(1,-6,0,h),C.row,11)
+    end
+    local function line(parent,id,y,h,size,color,bold)
+        return app.text(parent,id,"",px(12,y),dim(1,-24,0,h),size,color,bold)
+    end
+    local panel=box("DungeonStats",408,194)
+    local caption=line(panel,"WaveStatus",5,26,15,C.mint,true)
+    local sub=line(panel,"WaveSummary",31,24,13,C.dim)
+    local stats={}
+    for i,r in ipairs({4,6,8}) do
+        stats[r]={seconds=0,waves=0,deaths=0,label=line(panel,"Range"..r,57+(i-1)*29,28,14,C.text,true)}
+    end
+    local last=line(panel,"LastDeath",149,38,13,C.dim)
+    last.TextWrapped=true
+    local header=box("BossSummary",610,110)
+    local title=line(header,"BossCount",5,26,15,C.iris,true)
+    local detail=line(header,"BossVisit",32,24,13,C.dim)
+    local filters,filter,rows={},1,{}
+    local choices={"ทั้งหมด","พบตอนนี้","ยังไม่พบ","เคยถึง"}
+    local render
+    for i,label in ipairs(choices) do
+        local b=app.button(header,"BossFilter"..i,label,dim((i-1)/4,3,0,61),dim(.25,-6,0,40),C.base,13,8)
+        filters[i]=b
+        b.Activated:Connect(function()
+            filter=i
+            board.CanvasPosition=Vector2.new(0,610)
+            render(time())
+        end)
+    end
+    local empty=line(board,"NoBossRows",730,40,14,C.dim)
+    empty.Text="ยังไม่มีบอสในกลุ่มนี้"
+    local function rowAt(i)
+        if not rows[i] then
+            local row=box("BossRecord"..i,728+(i-1)*79,72)
+            local name=line(row,"BossName",4,25,14,C.text,true)
+            local info=line(row,"BossState",27,40,13,C.dim)
+            info.TextWrapped=true
+            rows[i]={box=row,name=name,info=info}
+        end
+        return rows[i]
+    end
+
+    local function shown(parent,name)
+        local obj=parent and parent:FindFirstChild(name)
+        if obj and obj:IsA("GuiObject") and obj.Visible then return obj end
+    end
+    local function currentWave()
+        local menu=app.gui:FindFirstChild("DungeonUI")
+        if not menu or not menu:IsA("ScreenGui") or not menu.Enabled
+            or shown(menu,"ModeVote") or shown(menu,"ResultVote") then return end
+        local hud=shown(menu,"Hud")
+        local label=shown(hud,"Wave")
+        if not label or not label:IsA("TextLabel") then return end
+        local text=label.Text:upper():match("^%s*(.-)%s*$")
+        text=text:gsub("^WAVE%s*",""):gsub("^เวฟ%s*",""):gsub("^ระลอก%s*","")
+        local n,total=text:match("^(%d+)%s*/%s*(%d+)$")
+        local value=tonumber(n or text:match("^(%d+)$"))
+        if value and value>0 and (not total or value<=tonumber(total)) then return value end
+    end
+
+    local wave,previous,previousRange,seenAt,lastDeath
+    local counted={}
+    local life,deathLink
+    local function watchLife()
+        local char=app.player.Character
+        local hum=char and char:FindFirstChildOfClass("Humanoid")
+        if hum==life then return end
+        if deathLink then
+            deathLink:Disconnect()
+            local index=table.find(app.connections,deathLink)
+            if index then table.remove(app.connections,index) end
+            deathLink=nil
+        end
+        life,previousRange=hum,nil
+        if not hum then return end
+        local recorded=false
+        deathLink=app.listen(hum.Died,function()
+            if recorded or life~=hum or session.closed then return end
+            recorded=true
+            local n,r=currentWave(),app.config.range
+            if not n or not stats[r] then return end
+            stats[r].deaths+=1
+            lastDeath=("ตายล่าสุด · เวฟ %d ที่ระยะ %d studs"):format(n,r)
+        end)
+    end
+    local function sample(now)
+        watchLife()
+        local n,r=currentWave(),app.config.range
+        wave=n
+        if n then
+            if n~=previous then table.clear(counted) end
+            previous,seenAt=n,now
+        elseif seenAt and now-seenAt>2 then
+            previous=nil
+        end
+        if n and stats[r] and life and life.Health>0 then
+            local stat=stats[r]
+            if not counted[r] then
+                stat.waves+=1
+                counted[r]=true
+            end
+            if previousRange==r then stat.seconds+=math.min(now-stat.last,1) end
+            stat.last,previousRange=now,r
+        else
+            previousRange=nil
+        end
+    end
+    local function bossState(entry,record,live,fresh,now)
+        if not fresh then return "รอผลสำรวจล่าสุด" end
+        if not live then
+            if not record then return "ยังไม่พบในรอบนี้" end
+            return "พบล่าสุด "..math.floor(now-record.seen).." วิที่แล้ว"
+        end
+        local target=session.lock and session.lock.Parent
+        if target and target.Name==entry.name then return "เป้าปัจจุบัน" end
+        if not app.liveDistance[entry] then return "พักเป้าชั่วคราว" end
+        if not session.running then return "พบในแมพ" end
+        if app.catalog and app.catalog.jobTarget then return "กำลังทำงานตามเป้าหมาย" end
+        if entry.kind~=session.mode then return "อยู่นอกโหมดที่เลือก" end
+        if app.priority and app.priority.active() then
+            local rank=app.priority.rank(entry)
+            return rank and "คิวที่ "..rank or "ไม่ได้อยู่ในคิว"
+        end
+        local pick=session.picks[entry.kind]
+        if pick==app.nearest then return "เลือกตามระยะ" end
+        return pick==entry and "เลือกไว้" or "ไม่ได้เลือก"
+    end
+    function render(now)
+        caption.Text=wave and "ดันเจี้ยน  ·  เวฟ "..wave or "ดันเจี้ยน  ·  ยังไม่เห็นเวฟ"
+        sub.Text="ระยะ  /  เวฟที่เห็น  /  เวลามีชีวิต  /  ตาย"
+        for r,stat in pairs(stats) do
+            stat.label.Text=("%d studs   ·   %d เวฟ   ·   %02d:%02d   ·   %d ครั้ง"):format(
+                r,stat.waves,stat.seconds//60,math.floor(stat.seconds%60),stat.deaths)
+            stat.label.TextColor3=app.config.range==r and C.mint or C.text
+        end
+        last.Text=lastDeath or "นับเฉพาะช่วงที่เกมแสดงเลขเวฟในรอบนี้"
+        for i,b in ipairs(filters) do
+            b.TextColor3=i==filter and C.ink or C.dim
+            b.BackgroundColor3=i==filter and app.accent() or C.base
+            b:SetAttribute("Selected",i==filter)
+        end
+        local total,liveCount,seen,reached,num=0,0,0,0,0
+        local fresh=app.lastEnemyScan and now-app.lastEnemyScan<=2
+        for _,entry in ipairs(app.groups[2]) do
+            local record=app.bossEncounters[entry]
+            local live=fresh and (app.counts[entry] or 0)>0
+            total+=1
+            if live then liveCount+=1 end
+            if record then seen+=1 end
+            if record and record.reached then reached+=1 end
+            if filter==2 and not live or filter==3 and record or filter==4 and not (record and record.reached) then continue end
+            num+=1
+            local row=rowAt(num)
+            row.box.Visible=true
+            row.name.Text=entry.label
+            row.name.TextColor3=live and C.mint or C.text
+            local status=bossState(entry,record,live,fresh,now)
+            local visit=record and (record.reached and "เคยถึงระยะ" or record.targeted and "เคยเลือกเป้า" or "เคยพบ")
+            row.info.Text=status..(visit and "  ·  "..visit.."  ·  ล้ม "..record.defeats or "")
+        end
+        for i=num+1,#rows do rows[i].box.Visible=false end
+        empty.Visible=num==0
+        title.Text=("บอสทั่วไป %d ชื่อ  ·  พบตอนนี้ %s"):format(total,fresh and tostring(liveCount) or "—")
+        detail.Text=("เคยพบ %d  ·  ถึงระยะ %d  ·  ยังไม่พบ %d"):format(seen,reached,total-seen)
+        board.CanvasSize=px(0,728+math.max(num,1)*79)
+    end
+    local due,nextRender=0,0
+    app.listen(app.Run.Heartbeat,function()
+        if session.closed or not app.screen.Parent then return end
+        local now=time()
+        if now<due then return end
+        due=now+.25
+        sample(now)
+        if not board.Visible or session.folded or now<nextRender then return end
+        nextRender=now+(session.lowPower and 2 or 1)
+        render(now)
+    end)
+    app.listen(board:GetPropertyChangedSignal("Visible"),function()
+        if board.Visible then render(time()) end
+    end)
+end
+-- END MODULE GUI/CombatStatus
 
 -- MODULE Core/Compatibility
 -- ตรวจเฉพาะข้อมูลที่โหลดอยู่ฝั่งผู้เล่น ไม่เรียกใช้ปุ่มร้านหรือเริ่มงาน
@@ -16314,6 +16525,7 @@ local function main(modules)
         mount("GUI/Combat")
         mount("GUI/Overview")
         mount("GUI/HuntStatus")
+        mount("GUI/CombatStatus")
         mount("Core/Compatibility")
         mount("GUI/Debug")
         mount("GUI/Chick")
