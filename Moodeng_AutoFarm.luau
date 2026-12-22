@@ -2952,6 +2952,10 @@ modules["Core/Recovery"] = function(app)
         ["GUI/Pilot"] = function()
             app.pilotUI,app.showPilot,app.pilotBottom=nil,nil,nil
         end,
+        ["GUI/ManualHotkeys"] = function()
+            app.hotkeys=nil
+            app.session.manualSkills,app.session.showHotkeys=false,false
+        end,
         ["GUI/CombatStatus"] = function()
             if app.huntStatus then app.huntStatus.board.CanvasSize=app.px(0,409) end
         end,
@@ -3900,6 +3904,8 @@ modules["Features/Skills"] = function(app)
             end
             return state
         end
+        skills.readForm=formStatus
+        skills.letters=letters
         local function drawForm()
             local tool=currentWeapon()
             local rule=tool and skills.forms[tool.Name]
@@ -3932,7 +3938,7 @@ modules["Features/Skills"] = function(app)
             else note.Text="ร่างปกติ · เปิดปุ่ม "..selected.." ด้านบนเพื่อแปลงร่างเมื่อโจมตี" end
         end
         function skills.poll(now)
-            if session.page==6 and not session.folded and now>=nextRefresh then
+            if session.page==6 and not session.showHotkeys and not session.folded and now>=nextRefresh then
                 nextRefresh=now+0.6
                 drawForm()
             end
@@ -4132,16 +4138,21 @@ modules["Features/Skills"] = function(app)
             end
         end
         function skills.refresh()
-            section.Visible = session.page == 6
+            section.Visible = session.page == 6 and not session.showHotkeys
             if section.Visible then drawForm() end
             section.ScrollBarImageColor3 = accent()
-            showMaster(skills.enabled)
+            showMaster(skills.enabled and not session.manualSkills)
             local chosen = 0
             for _, k in ipairs(keys) do
                 if k.enabled then chosen += 1 end
                 k.display(k.enabled)
                 k.label.TextColor3 = k.enabled and accent() or C.dim
                 k.intervalText.Text = k.interval.." วิ"
+            end
+            if session.manualSkills then
+                hint.TextColor3=C.honey
+                hint.Text="พักสกิลอัตโนมัติ · กด F6 เพื่อออกจากโหมดกดเอง"
+                return
             end
             hint.TextColor3 = errorMsg and C.honey or C.dim
             hint.Text = errorMsg or (chosen == 0 and "เลือกอย่างน้อยหนึ่งปุ่ม" or ("เลือก "..chosen.." ปุ่ม  ·  เมื่อถึงระยะโจมตี"))
@@ -4169,6 +4180,7 @@ modules["Features/Skills"] = function(app)
         end
         text(section, "Timing", "ระยะพักต่อปุ่ม 1–120 วิ  ·  เกมกำหนดคูลดาวน์จริง", px(2,696), dim(1,-8,0,27), 13, C.dim)
         function skills.toggle()
+            if session.manualSkills then return false,"โหมดกดสกิลเอง" end
             errorMsg = nil
             skills.enabled = not skills.enabled and getDevice()
             keyboardOnly=false
@@ -4183,6 +4195,7 @@ modules["Features/Skills"] = function(app)
         end)
         listen(UIS.WindowFocused, function() focused = true end)
         function skills.tick(now,tool,wave)
+            if session.manualSkills then return end
             if wave then
                 if not app.config.dungeonSkills then return end
                 if now<retryAt then return nil,errorMsg end
@@ -4297,7 +4310,17 @@ modules["Core/Targets"] = function(app)
     app.liveDistance=liveDistance
     local encounters={}
     app.bossEncounters=encounters
-    local death
+    local death, lockedBoss
+    local function unlock()
+        -- Invalidate this lock before cleanup can trigger another event.
+        if lockedBoss then lockedBoss.lock=nil end
+        local previous=death
+        session.lock, death, session.lastHP, lockedBoss = nil, nil, nil, nil
+        if previous then previous:Disconnect() end
+        if app.clearDodge then app.clearDodge() end
+        if app.dungeon and app.dungeon.releaseHover then app.dungeon.releaseHover() end
+        skills.release()
+    end
     local function watch(obj)
         if obj:IsA("Humanoid") then
             tracked[obj] = true
@@ -4310,7 +4333,11 @@ modules["Core/Targets"] = function(app)
     end
     listen(workspace.DescendantAdded, watch)
     listen(workspace.DescendantRemoving, function(obj)
-        if tracked[obj] then tracked[obj] = nil end
+        if not tracked[obj] then return end
+        tracked[obj] = nil
+        if lockedBoss and session.lock==obj then
+            unlock()
+        end
     end)
     for _, obj in ipairs(workspace:GetDescendants()) do watch(obj) end
 
@@ -4338,6 +4365,7 @@ modules["Core/Targets"] = function(app)
         local selected, best, bestDistance = override or session.picks[session.mode], nil, math.huge
         local ordered, bestRank, keptRank = not override and priority.active(), math.huge, nil
         local keep, count, otherSummon = nil, 0, nil
+        local foundBossLock=false
         for hum in pairs(tracked) do
             local model = hum.Parent
             local entry = model and byName[model.Name]
@@ -4355,6 +4383,7 @@ modules["Core/Targets"] = function(app)
                 encounters[entry]=record
                 record.seen=now
                 if session.lock==hum then
+                    foundBossLock=record==lockedBoss
                     local _,_,playerRoot=character()
                     if playerRoot and (playerRoot.Position-root.Position).Magnitude<=app.config.range then
                         record.reached=now
@@ -4381,32 +4410,39 @@ modules["Core/Targets"] = function(app)
                 best, bestRank, bestDistance = target, rank, distance
             end
         end
+        -- A streamed-out, reparented or incomplete boss is not a defeat.
+        if lockedBoss and not foundBossLock then unlock() end
         app.lastEnemyScan=now
         counts[nearest] = count
         return (keep and keptRank == bestRank and keep) or best, otherSummon
-    end
-    local function unlock()
-        if app.clearDodge then app.clearDodge() end
-        if app.dungeon and app.dungeon.releaseHover then app.dungeon.releaseHover() end
-        skills.release()
-        if death then death:Disconnect() end
-        session.lock, death, session.lastHP = nil, nil, nil
     end
     local function chooseLock(h, now)
         if h == session.lock then return end
         unlock()
         if not h then return end
+        local model=h.Parent
+        local entry=model and byName[model.Name]
+        local record=entry and encounters[entry]
+        if session.mode==2 and not session.inDungeon then
+            if not model then return end
+            if entry and entry.kind==2 then
+                if not record or not tracked[h] or h.Health<=0 or not model:IsDescendantOf(workspace)
+                    or not model:IsA("Model") or not enemyRoot(model) then return end
+                lockedBoss,record.lock=record,h
+            end
+        end
         session.lock, session.lastHP, session.damageTime = h, h.Health, now
-        local record=h.Parent and encounters[byName[h.Parent.Name]]
         if record then record.targeted=now end
-        death = h.Died:Connect(function()
-            if session.running and session.lock == h then
+        local connection
+        connection = h.Died:Connect(function()
+            if session.running and session.lock == h and death==connection then
                 if record then record.defeats+=1 end
                 session.kills += 1
                 counter.Text = "ล้ม  "..session.kills
                 unlock()
             end
         end)
+        death=connection
     end
 
     app.blocked, app.character, app.chooseLock, app.counts = blocked, character, chooseLock, counts
@@ -14104,8 +14140,8 @@ modules["GUI/CombatStatus"] = function(app)
             if not record then return "ยังไม่พบในรอบนี้" end
             return "พบล่าสุด "..math.floor(now-record.seen).." วิที่แล้ว"
         end
-        local target=session.lock and session.lock.Parent
-        if target and target.Name==entry.name then return "เป้าปัจจุบัน" end
+        local target=record and record.lock
+        if target and target==session.lock and target.Parent and target.Health>0 then return "เป้าปัจจุบัน" end
         if not app.liveDistance[entry] then return "พักเป้าชั่วคราว" end
         if not session.running then return "พบในแมพ" end
         if app.catalog and app.catalog.jobTarget then return "กำลังทำงานตามเป้าหมาย" end
@@ -14173,6 +14209,145 @@ modules["GUI/CombatStatus"] = function(app)
     end)
 end
 -- END MODULE GUI/CombatStatus
+
+-- MODULE GUI/ManualHotkeys
+-- The game handles player input. This panel only observes keys and the visible skill menu.
+modules["GUI/ManualHotkeys"] = function(app)
+    local skills,session,uis=app.skills,app.session,app.UIS
+    if not skills or not skills.letters then return end
+    local C,px,dim=app.C,app.px,app.dim
+    local center=Enum.TextXAlignment.Center
+    local board=app.new("ScrollingFrame",app.content,{
+        Name="ManualHotkeys",Position=px(0,44),Size=dim(1,0,1,-44),CanvasSize=px(0,462),
+        Visible=false,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,
+        ScrollBarImageColor3=C.border,ScrollingDirection=Enum.ScrollingDirection.Y,
+    })
+    local toggle=app.button(board,"ManualMode","",px(0,0),dim(1,-6,0,46),C.row,15,10)
+    local hint=app.text(board,"ManualHelp","กดปุ่มสกิลของเกมเอง · พักสกิลอัตโนมัติทั้งในและนอกดันเจี้ยนเมื่อเปิดโหมดนี้",
+        px(4,50),dim(1,-14,0,49),13,C.dim)
+    hint.TextWrapped=true
+    local weapon=app.text(board,"HeldTool","",px(4,101),dim(1,-14,0,28),14,C.text,true)
+    local strip=app.frame(app.surface,"KeyStrip",dim(.5,-140,0,8),px(280,64),C.base,12)
+    strip.Visible=false
+    local title=app.text(strip,"HotkeyTitle","",px(10,3),px(260,24),13,C.text,true,center)
+    local rows,pressed={},{}
+    for i,letter in ipairs(skills.letters) do
+        local box=app.frame(board,"Hotkey"..letter,px(0,133+(i-1)*47),dim(1,-6,0,41),C.row,9)
+        local key=app.text(box,"Letter",letter,px(4,0),px(38,41),18,C.mint,true,center)
+        local role=app.text(box,"Role","",px(46,0),dim(.5,-43,1,0),13,C.text,true)
+        local state=app.text(box,"State","",dim(.5,4,0,0),dim(.5,-14,1,0),13,C.dim,false,Enum.TextXAlignment.Right)
+        local mini=app.text(strip,"Key"..letter,letter,px(7+(i-1)*38,28),px(38,29),15,C.text,true,center)
+        rows[letter]={key=key,role=role,state=state,mini=mini}
+    end
+
+    local function heldTool()
+        local char=app.player.Character
+        local hum=char and char.Parent and char:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health>0 then return char:FindFirstChildOfClass("Tool") end
+    end
+    local function describe(btn,rule,letter)
+        local role="สกิล"
+        if rule and rule.key==letter then role="แปลงร่าง"
+        elseif rule and rule.gated and rule.gated[letter] then role="หลังแปลงร่าง" end
+        if not btn or not btn:IsA("GuiButton") or not btn.Visible then return role,"ไม่มีข้อมูล",C.dim end
+        local label=btn:FindFirstChild("TextLabel")
+        local name=label and label:IsA("TextLabel") and label.Text or (btn:IsA("TextButton") and btn.Text)
+        if btn:GetAttribute("IsTransform")==true or name=="Transform" or name=="แปลงร่าง" then role="แปลงร่าง" end
+        local timer=btn:FindFirstChild("CooldownText")
+        local cover=btn:FindFirstChild("CooldownCover")
+        if timer and timer:IsA("TextLabel") and timer.Visible and timer.Text:find("%S") then
+            return role,"คูลดาวน์ "..timer.Text,C.honey
+        end
+        if cover and cover:IsA("GuiObject") and cover.Visible then return role,"คูลดาวน์",C.honey end
+        if not btn.Active or not btn.Interactable then return role,"ปุ่มปิดอยู่",C.dim end
+        return role,"แสดงปุ่ม",C.text
+    end
+    local lastTool,shownUntil=nil,0
+    local function refresh()
+        local now=time()
+        local manual=session.manualSkills==true
+        board.Visible=session.showHotkeys==true and session.page==6
+        local showBoard=board.Visible and not session.folded
+        strip.Visible=not session.isIntro and not showBoard and ((manual and session.folded) or now<shownUntil)
+        if not showBoard and not strip.Visible then return end
+        local tool=heldTool()
+        if tool~=lastTool then
+            table.clear(pressed)
+            lastTool=tool
+        end
+        local label=tool and tool.Name or "ยังไม่ได้ถืออาวุธ"
+        local active
+        if tool then active=skills.readForm(tool) end
+        if active~=nil then label..=active and " · แปลงร่างแล้ว" or " · ร่างปกติ" end
+        local color=app.accent()
+        toggle.Text=manual and "F6   •   กดสกิลเอง   เปิด" or "F6   •   กดสกิลเอง   ปิด"
+        toggle.BackgroundColor3=manual and color or C.row
+        toggle.TextColor3=manual and C.ink or C.text
+        toggle:SetAttribute("Selected",manual)
+        title.Text=manual and "F6   ·   "..label or "F6   ·   กลับไปใช้การตั้งค่าเดิม"
+        weapon.Text=label
+        local menu=tool and app.gui:FindFirstChild("Skill_List")
+        local visible=menu and menu:IsA("ScreenGui") and menu.Enabled
+        local rule=tool and skills.forms[tool.Name]
+        for letter,row in pairs(rows) do
+            local role,detail,tone=describe(visible and menu:FindFirstChild(letter),rule,letter)
+            local tapped=manual and (pressed[letter] or 0)>now
+            row.key.TextColor3=tapped and color or C.text
+            row.role.Text=role
+            row.state.Text=tapped and "กด "..letter or detail
+            row.state.TextColor3=tapped and color or tone
+            row.mini.TextColor3=tapped and color or tone
+            row.mini.Text=tapped and "["..letter.."]" or letter
+        end
+    end
+    local focused,down=true,false
+    local function change()
+        if session.closed or session.isIntro or not focused or uis:GetFocusedTextBox() then return end
+        session.manualSkills=not session.manualSkills
+        if session.manualSkills then skills.release() end
+        table.clear(pressed)
+        shownUntil=time()+1.5
+        skills.refresh()
+        refresh()
+    end
+    app.listen(toggle.Activated,change)
+    app.listen(uis.InputBegan,function(input,used)
+        if used or not focused or session.closed or session.isIntro or uis:GetFocusedTextBox()
+            or input.UserInputType~=Enum.UserInputType.Keyboard then return end
+        if input.KeyCode==Enum.KeyCode.F6 then
+            if not down then
+                down=true
+                change()
+            end
+        elseif session.manualSkills and rows[input.KeyCode.Name] then
+            local tool=heldTool()
+            if not tool then return end
+            if tool~=lastTool then table.clear(pressed) end
+            lastTool=tool
+            pressed[input.KeyCode.Name]=time()+.35
+            refresh()
+        end
+    end)
+    app.listen(uis.InputEnded,function(input)
+        if input.KeyCode==Enum.KeyCode.F6 then down=false end
+    end)
+    app.listen(uis.WindowFocusReleased,function()
+        focused,down=false,false
+        table.clear(pressed)
+    end)
+    app.listen(uis.WindowFocused,function() focused=true end)
+    local nextDraw=0
+    app.listen(app.Run.Heartbeat,function()
+        if session.closed or not (strip.Visible or (session.showHotkeys and not session.folded)
+            or (session.manualSkills and session.folded)) then return end
+        local now=time()
+        if now<nextDraw then return end
+        nextDraw=now+(session.lowPower and .5 or .15)
+        refresh()
+    end)
+    app.hotkeys={refresh=refresh}
+end
+-- END MODULE GUI/ManualHotkeys
 
 -- MODULE Core/Compatibility
 -- ตรวจเฉพาะข้อมูลที่โหลดอยู่ฝั่งผู้เล่น ไม่เรียกใช้ปุ่มร้านหรือเริ่มงาน
@@ -15384,7 +15559,7 @@ modules["GUI/Navigation"] = function(app)
         {"CharacterInventory","คลังของ",function() app.openStats("inventory") end,7},
         {11,"โค้ดเกม"},
     })
-    strip("combat",{
+    local combat={
         {8,"อาวุธ"},
         {"CombatM1","M1",page(14),14},
         {6,"สกิล",function() if skills then skills.CanvasPosition=Vector2.zero end end},
@@ -15396,7 +15571,11 @@ modules["GUI/Navigation"] = function(app)
                 if form then skills.CanvasPosition=Vector2.new(0,form.Position.Y.Offset) end
             end
         end,6},
-    })
+    }
+    if app.hotkeys then
+        table.insert(combat,{"CombatHotkeys","Hotkey",function() app.selectPage(6,"hotkeys") end,6})
+    end
+    strip("combat",combat)
     local profile=app.find(settings,"Profile")
     local pilot=app.find(settings,"Pilot")
     local function settingsPage()
@@ -15445,6 +15624,7 @@ modules["GUI/Navigation"] = function(app)
         end
         if p==15 then return "settings","SettingsDebug" end
         if p==14 then return "combat","CombatM1" end
+        if p==6 and session.showHotkeys then return "combat","CombatHotkeys" end
         if p==6 or p==8 then
             if p==6 and skills and skills.CanvasPosition.Y>220 then return "combat","CombatForms" end
             return "combat",p
@@ -15644,6 +15824,10 @@ modules["Core/Controller"] = function(app)
         end
         ui.heading.Text = session.page==9 and ({"ไอเทม","สูตรคราฟ","ดันเจี้ยน","คิวงาน"})[jobs.tab] or labels[session.page]
         skills.refresh()
+        if app.hotkeys then
+            if session.showHotkeys then ui.heading.Text="Hotkey" end
+            app.hotkeys.refresh()
+        end
         stats.refresh()
         jobs.refresh()
         promos.refresh()
@@ -15779,8 +15963,8 @@ modules["Core/Controller"] = function(app)
             local rank = priority.active() and priority.rank(entry)
             local active = session.page <= 3 and not profile.waiting(session.mode) and ((priority.active() and rank ~= nil) or (not priority.active() and session.picks[session.mode] == entry))
             local number = counts[entry] or 0
-            if row.active == active and row.count == number then continue end
-            row.active, row.count = active, number
+            if row.active == active and row.count == number and row.rank == rank then continue end
+            row.active, row.count, row.rank = active, number, rank
             row.btn.BackgroundColor3 = active and C.row:Lerp(color, 0.13) or C.row
             row.line.Color, row.line.Transparency = color, active and 0.32 or 1
             row.name.TextColor3 = active and color or C.text
@@ -15913,6 +16097,7 @@ modules["Core/Controller"] = function(app)
         app.statsSection=index==7 and section or nil
         if index==7 and stats.openSection then stats.openSection(section) end
         session.page = index
+        session.showHotkeys = index==6 and section=="hotkeys" and app.hotkeys~=nil
         session.showStatus = index==13 and section=="status" and app.huntStatus~=nil
         search.Text = ""
         buildRows()
@@ -16155,6 +16340,10 @@ modules["Core/Controller"] = function(app)
         end
         if session.mode==3 and target then supplies.cancelRestock() end
         if target or session.mode~=3 or not supplies.farming then chooseLock(target and target.hum, now) end
+        if session.mode==2 and target and session.lock~=target.hum then
+            show(nil,"เป้าหมายหายจากแมพ")
+            return
+        end
         if target then
             if session.mode == 3 then
                 endPrompt()
@@ -16181,7 +16370,7 @@ modules["Core/Controller"] = function(app)
         tab.Activated:Connect(function()
             if index==9 and app.navigation then
                 app.openItems(1)
-            elseif session.page ~= index or (index==7 and app.statsSection) then
+            elseif session.page ~= index or (index==7 and app.statsSection) or (index==6 and session.showHotkeys) then
                 selectPage(index)
             end
         end)
@@ -16526,6 +16715,7 @@ local function main(modules)
         mount("GUI/Overview")
         mount("GUI/HuntStatus")
         mount("GUI/CombatStatus")
+        mount("GUI/ManualHotkeys")
         mount("Core/Compatibility")
         mount("GUI/Debug")
         mount("GUI/Chick")
