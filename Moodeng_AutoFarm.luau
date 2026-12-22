@@ -5,36 +5,20 @@ local function assemble()
     local modules = {}
 
 -- MODULE Data/UnitCatalog
--- Static display data only. The catalog includes event entries that may be unavailable.
+-- Only normal stages 1–15 enabled in the supplied StageConfig.
+-- Exclude Limited entries and any paid, unavailable or unverified source.
+-- Each unit stores its display name, rarity and optional alternate name.
 modules["Data/UnitCatalog"] = function(app)
     app.catalog = {
         trainingRates = {2, 8, 22, 65, 160, 450, 1200, 3200, 8500, 22500, 40000, 65000, 105000, 170000, 270000, 430000, 680000, 1100000, 1750000, 2800000, 4500000, 7500000},
-        stages = {
-            {name = "Sakura's Domain", recommended = 900},
-            {name = "Grand Blue", recommended = 10000},
-            {name = "Snowy Zone", recommended = 40000},
-            {name = "Volcanic Zone", recommended = 170000},
-            {name = "Beast Zone", recommended = 700000},
-            {name = "Demon Realm", recommended = 2500000},
-            {name = "Cosmic Zone", recommended = 18000000},
-            {name = "Divine Realm", recommended = 700000000},
-            {name = "Omniversal Zone", recommended = 2500000000},
-            {name = "Eternals Kingdom", recommended = 10000000000},
-            {name = "Monarch Empire", recommended = 75000000000},
-            {name = "World of Apes", recommended = 400000000000},
-            {name = "A bizarre Town", recommended = 1500000000000},
-            {name = "Cake Island", recommended = 3000000000000},
-            {name = "City of Namek", recommended = 25000000000000},
-        },
         rarities = {
             "Common", "Uncommon", "Rare", "Epic", "Legendary",
             "Mythical", "Cosmic", "Divine", "Omniversal", "Eternal",
-            "Primordial", "Exclusive", "Godlike", "Absolute", "???",
-            "Immortal", "Supreme", "Divinity", "Above All",
+            "Primordial", "Godlike", "Absolute", "???",
+            "Immortal", "Supreme", "Divinity",
         },
-        -- Group, then display name, rarity and optional alternate name.
-        groups = {
-            {name = "Stage 1", units = {
+        stages = {
+            {label = "Stage 1", name = "Sakura's Domain", recommended = 900, units = {
                 {"Sakura", "Common"},
                 {"Miky", "Common"},
                 {"Junwoo (Weak)", "Uncommon"},
@@ -48,7 +32,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Mikima", "Legendary"},
                 {"Gilgamesh", "Legendary"},
             }},
-            {name = "Stage 2", units = {
+            {label = "Stage 2", name = "Grand Blue", recommended = 10000, units = {
                 {"Issop", "Common"},
                 {"Buggie", "Uncommon", "Buggy"},
                 {"Ruffy", "Rare"},
@@ -61,7 +45,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Whyte Beard", "Mythical", "White Beard"},
                 {"King Of Pirates", "Cosmic"},
             }},
-            {name = "Stage 3", units = {
+            {label = "Stage 3", name = "Snowy Zone", recommended = 40000, units = {
                 {"Kimchi", "Uncommon"},
                 {"Huka", "Uncommon"},
                 {"Grey", "Rare"},
@@ -73,7 +57,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Toporoki", "Mythical"},
                 {"Tashira", "Cosmic"},
             }},
-            {name = "Stage 4", units = {
+            {label = "Stage 4", name = "Volcanic Zone", recommended = 170000, units = {
                 {"Shinro", "Uncommon", "Shinra"},
                 {"Marleona", "Uncommon"},
                 {"Ace", "Rare"},
@@ -86,7 +70,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Yamamoto", "Cosmic"},
                 {"Yorichi", "Divine", "Yoriichi"},
             }},
-            {name = "Stage 5", units = {
+            {label = "Stage 5", name = "Beast Zone", recommended = 700000, units = {
                 {"Garo", "Rare"},
                 {"Joho", "Rare"},
                 {"Perfect Cel", "Epic", "Perfect Cell"},
@@ -96,7 +80,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Kaidow", "Divine"},
                 {"Moharaga", "Cosmic"},
             }},
-            {name = "Stage 6", units = {
+            {label = "Stage 6", name = "Demon Realm", recommended = 2500000, units = {
                 {"Nezuka", "Rare", "Nezuko"},
                 {"Okaron", "Rare", "Okarun"},
                 {"Atachi", "Epic"},
@@ -108,7 +92,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Sukuno", "Divine", "Sukuna"},
                 {"Muzen", "Omniversal", "Muzan"},
             }},
-            {name = "Stage 7", units = {
+            {label = "Stage 7", name = "Cosmic Zone", recommended = 18000000, units = {
                 {"Mob", "Rare"},
                 {"Lelouche", "Rare", "Lelouch"},
                 {"Borus", "Epic", "Boros"},
@@ -120,7 +104,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Gozo", "Divine", "Gojo"},
                 {"Zenno", "Omniversal", "Zeno"},
             }},
-            {name = "Stage 8", units = {
+            {label = "Stage 8", name = "Divine Realm", recommended = 700000000, units = {
                 {"Meliodus", "Epic", "Meliodas"},
                 {"Zenetsu", "Epic", "Zenitsu"},
                 {"Dabora", "Legendary", "Dabra"},
@@ -133,7 +117,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Saitoma", "Divine", "Saitama"},
                 {"Whiss", "Omniversal", "Whis"},
             }},
-            {name = "Stage 9", units = {
+            {label = "Stage 9", name = "Omniversal Zone", recommended = 2500000000, units = {
                 {"Anoss Voldigod", "Epic", "Anos"},
                 {"Gon Adult", "Legendary", "Beast Kid"},
                 {"Six Path Medara", "Legendary", "Medara"},
@@ -146,7 +130,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Goko MUI", "Omniversal", "MUI"},
                 {"Anti-Spyral", "Eternal", "Anti Spiral"},
             }},
-            {name = "Stage 10", units = {
+            {label = "Stage 10", name = "Eternals Kingdom", recommended = 10000000000, units = {
                 {"Freyren", "Legendary"},
                 {"Gabimoru", "Mythical"},
                 {"Yano", "Mythical"},
@@ -160,7 +144,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Grand Regent", "Eternal"},
                 {"Imuw", "Eternal"},
             }},
-            {name = "Stage 11", units = {
+            {label = "Stage 11", name = "Monarch Empire", recommended = 75000000000, units = {
                 {"In Chae", "Mythical"},
                 {"Vigilante Hero", "Mythical"},
                 {"Bachiy", "Cosmic"},
@@ -174,7 +158,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Bellion", "Primordial"},
                 {"Shadow Monarch", "Primordial"},
             }},
-            {name = "Stage 12", units = {
+            {label = "Stage 12", name = "World of Apes", recommended = 400000000000, units = {
                 {"Thunder God", "Legendary"},
                 {"JanMiro", "Mythical"},
                 {"Hisharima", "Cosmic"},
@@ -188,7 +172,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Great Ape", "Godlike"},
                 {"Sun", "Godlike"},
             }},
-            {name = "Stage 13", units = {
+            {label = "Stage 13", name = "A bizarre Town", recommended = 1500000000000, units = {
                 {"Mosh", "Cosmic", "Mash"},
                 {"Hosoka", "Divine", "Hisoka"},
                 {"Gintaki", "Divine", "Gintoki"},
@@ -206,7 +190,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Cornage", "Immortal", "Carnage"},
                 {"Gon Park", "Immortal", "Gun Park"},
             }},
-            {name = "Stage 14", units = {
+            {label = "Stage 14", name = "Cake Island", recommended = 3000000000000, units = {
                 {"Senko", "Divine", "Senku"},
                 {"Kito", "Divine", "Kite"},
                 {"Gako", "Divine", "Gaku"},
@@ -232,7 +216,7 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Marko", "Supreme", "Marco"},
                 {"Katakuro", "Supreme", "Katakuri"},
             }},
-            {name = "Stage 15", units = {
+            {label = "Stage 15", name = "City of Namek", recommended = 25000000000000, units = {
                 {"Takomuro", "Eternal", "Takamura"},
                 {"Rei Oyanomi", "Eternal", "Rei Ayanami"},
                 {"Tany Sterk", "Primordial", "Tony Stark"},
@@ -245,256 +229,6 @@ modules["Data/UnitCatalog"] = function(app)
                 {"Saiko Kusua", "Supreme", "Saiki Kusuo"},
                 {"Iren Mon", "Divinity", "Iron Man"},
                 {"Goko (God Form)", "Divinity", "Goku (Super Saiyan God)"},
-            }},
-            {name = "Shop", units = {
-                {"True Gambler", "Omniversal"},
-                {"Nonoma", "Eternal"},
-                {"Mohita", "Primordial"},
-                {"Gato", "Primordial"},
-                {"Ultimate Sorcerer", "Exclusive"},
-                {"Demon King Heian", "Exclusive"},
-                {"Ultimate Striker", "Eternal"},
-                {"Nitaru", "Primordial"},
-                {"Joyo", "Exclusive"},
-                {"Kurama", "Exclusive"},
-                {"Kurama Perfect Susanoo", "Godlike", "KuramaPerfectSusanoo"},
-                {"Y/X", "Godlike", "Arceus"},
-                {"Aiko", "Omniversal"},
-                {"Lorenzo", "Eternal"},
-                {"King Of Field", "Primordial"},
-                {"Shidou", "Primordial"},
-                {"Nagi", "Exclusive"},
-                {"Kaisszer", "Exclusive"},
-                {"Isagi", "Godlike"},
-                {"Rewnhard", "Eternal"},
-                {"Mage Emperor", "Primordial"},
-                {"Shenks", "Exclusive"},
-                {"Hero X", "Godlike"},
-                {"L", "Absolute"},
-                {"Kira", "Immortal"},
-                {"Tatsumaki", "Primordial"},
-                {"Doctor Doom", "Exclusive"},
-                {"Thanos", "Absolute"},
-                {"Griffith", "Absolute"},
-                {"Femto", "Immortal"},
-                {"Okira Fodo", "Immortal", "Akira Fudo"},
-                {"Devilmon", "Supreme", "Devilman"},
-                {"Benn 10", "Immortal", "Ben 10"},
-                {"Aliien X", "Divinity", "Alien X"},
-                {"Albido", "Immortal", "Albedo"},
-                {"Negative Heatblost", "Divinity", "Negative Heatblast"},
-                {"Ichiba Hyosube", "Absolute", "Ichibe Hyosube"},
-                {"Harribell", "???", "Harribel"},
-                {"Barragon", "Immortal", "Barragan"},
-                {"Grimmjaw Pantera", "Supreme", "Grimmjow Pantera"},
-                {"Aizan Final Form", "Divinity", "Aizen Final Form"},
-                {"Boruta (Two Blue Vortex)", "Absolute", "Boruto (Two Blue Vortex)"},
-                {"Obita (Ten Tails Jinchuriki)", "???", "Obito (Ten Tails Jinchuriki)"},
-                {"Itochi (Edo Tensei)", "Immortal", "Itachi (Edo Tensei)"},
-                {"Isshika Otsutsuki", "Immortal", "Isshiki Otsutsuki"},
-                {"Minoto (Kurama Mode)", "Supreme", "Minato (Kurama Mode)"},
-                {"Mighty Guy (8 Gates)", "Divinity", "Might Guy (8 Gates)"},
-                {"Sanz", "Supreme", "Sans"},
-                {"Lokki (Trickster God)", "Supreme", "Loki (Trickster God)"},
-                {"Makunuchi Ippo", "Immortal", "Makunouchi Ippo"},
-                {"Shisuii", "???", "Shisui"},
-                {"Galoctus", "Above All", "Galactus"},
-                {"Yorichi & Kokushiba", "Above All", "Yoriichi And Kokushibo"},
-                {"Vegoto", "Above All", "Vegito"},
-                {"Broli (Full Power)", "Divinity", "Broly (Full Power)"},
-                {"All Four One (Awakened)", "Divinity", "All For One (Awakened)"},
-                {"Rengoko & Akoza", "Divinity", "Rengoku And Akaza"},
-                {"Sara & Shira", "Divinity", "Sora And Shiro"},
-                {"Karz", "Supreme", "Kars"},
-                {"Broli (Wrathful)", "Supreme", "Broly (Wrathful)"},
-                {"Avator Oang", "Supreme", "Avatar Aang"},
-                {"Sabar Altar", "Supreme", "Saber Alter"},
-                {"Goko SSJ3", "Supreme", "Goku SSJ3"},
-                {"Angil Devel", "Immortal", "Angel Devil"},
-                {"Sabar", "Immortal", "Saber"},
-                {"Ray Mostang", "Immortal", "Roy Mustang"},
-                {"Hallow Knite", "Immortal", "Hollow Knight"},
-                {"Chosa (Awakened)", "???", "Choso (Awakened)"},
-                {"Zuka", "???", "Zuko"},
-                {"Tsuno", "???", "Tsuna"},
-                {"Sonji (Ifrot Jombe)", "Absolute", "Sanji (Ifrit Jambe)"},
-                {"Payn (Six Paths)", "Above All", "Pain (Six Paths)"},
-                {"Ichiga & Rukio", "Above All", "Ichigo And Rukia"},
-            }},
-            {name = "Dungeons", units = {
-                {"Onosuke", "Legendary", "Inosuke"},
-                {"Choi Jang-In", "Mythical", "Choi Jong-In"},
-                {"Chosa", "Divine", "Choso"},
-                {"Toja", "Omniversal", "Toji"},
-                {"Adom Smasher", "Primordial", "Adam Smasher"},
-                {"Omno Man", "Exclusive", "Omni Man"},
-                {"Gageta", "Godlike", "Gogeta"},
-                {"Perfect Susonoo", "Godlike", "Perfect Susanoo"},
-                {"Thamos Andre", "Absolute", "Thomas Andre"},
-                {"Sanomi", "Godlike", "Sanemi"},
-                {"Vegota", "Absolute", "Vegeta"},
-                {"Shinoba", "Cosmic", "Shinobu"},
-                {"Igora", "Cosmic", "Iguro"},
-                {"Moichiro", "Divine", "Muichiro"},
-                {"Yuichoro", "Divine", "Yuichiro"},
-                {"Johnny Jaestar", "Omniversal", "Johnny Joestar"},
-                {"Somon", "Omniversal", "Simon"},
-                {"Rado", "Eternal", "Rudo"},
-                {"Dovid Martinez", "Eternal", "David Martinez"},
-                {"Peccolo", "Primordial", "Piccolo"},
-                {"Edward Elroc", "Godlike", "Edward Elric"},
-                {"Ossei", "Absolute", "Issei"},
-                {"Tronks", "Divine", "Trunks"},
-                {"Kamona", "Divine", "Kamina"},
-                {"Tangen", "Omniversal", "Tengen"},
-                {"Ganos", "Omniversal", "Genos"},
-                {"Akoshi", "Eternal", "Akashi"},
-                {"Gyomai", "Eternal", "Gyomei"},
-                {"Coolar", "Primordial", "Cooler"},
-                {"Jack Honma", "Primordial", "Jack Hanma"},
-                {"Zaro Wano", "Godlike", "Zoro Wano"},
-                {"Vali Lucofer", "Absolute", "Vali Lucifer"},
-                {"Optomus Prime", "Absolute", "Optimus Prime"},
-                {"Shigaroki", "???", "Shigaraki"},
-                {"Joren", "Immortal", "Jiren"},
-                {"Yuto", "Cosmic", "Yuta"},
-                {"Eta Owl", "Immortal", "Eto Owl"},
-            }},
-            {name = "Valley of the End", units = {
-                {"Forn", "Eternal", "Fern"},
-                {"Mamo Ayase", "Primordial", "Momo Ayase"},
-                {"Roze", "Exclusive", "Reze"},
-                {"Toro Sakamoto (Slim)", "Godlike", "Taro Sakamoto (Slim)"},
-                {"Hommel", "Absolute", "Himmel"},
-                {"Aquo", "???", "Aqua"},
-                {"Tonjiro (Hinokami Kagura)", "Immortal", "Tanjiro (Hinokami Kagura)"},
-                {"Kuropika (Suit)", "Supreme", "Kurapika (Suit)"},
-                {"Yami Yogi", "Supreme", "Yami Yugi"},
-                {"Ashbarn", "Divinity", "Ashborn"},
-                {"Sontry", "Divinity", "Sentry"},
-                {"The Voyd", "Divinity", "The Void"},
-                {"Soshiro Hoshona", "Godlike", "Soshiro Hoshina"},
-                {"Howks", "Godlike", "Hawks"},
-                {"Zabaza Momochi", "Absolute", "Zabuza Momochi"},
-                {"Dobi", "Absolute", "Dabi"},
-                {"Capitono", "???", "Capitano"},
-                {"Orochomaru", "???", "Orochimaru"},
-                {"Jahon Liebert", "Immortal", "Johan Liebert"},
-                {"Lelauch (Emperor)", "Divinity", "Lelouch (Emperor)"},
-                {"Sasoke (Curse Mark)", "Immortal", "Sasuke (Curse Mark)"},
-                {"Killor Bee", "Absolute", "Killer Bee"},
-                {"Megumon", "Absolute", "Megumin"},
-                {"Jiroiya (Sage)", "???", "Jiraiya (Sage)"},
-                {"Goko SSJ4 (Daima)", "Immortal", "Goku SSJ4 (Daima)"},
-                {"Aizon (TYBW)", "Immortal", "Aizen (TYBW)"},
-                {"Hoshirama (Sage)", "Supreme", "Hashirama (Sage)"},
-                {"Koshou Orima", "Divinity", "Kishou Arima (Divinity)"},
-                {"Narato (4 Tails)", "Divinity", "Naruto (4 Tails)"},
-            }},
-            {name = "Infinity Castle", units = {
-                {"Kaogaku", "Mythical", "Kaigaku"},
-                {"Gyutoro", "Cosmic", "Gyutaro"},
-                {"Dako", "Divine", "Daki"},
-                {"Akome", "Omniversal", "Akame"},
-                {"Koshimo", "Eternal", "Kashimo"},
-                {"Jetstream Som", "Eternal", "Jetstream Sam"},
-                {"Chrallo", "Immortal", "Chrollo"},
-                {"Shunsoi", "Godlike", "Shunsui"},
-                {"Gon Ichimaru", "Godlike", "Gin Ichimaru"},
-                {"Dozai", "Godlike", "Dazai"},
-                {"Donte", "Godlike", "Dante"},
-                {"Grommjow", "Absolute", "Grimmjow"},
-                {"Storrk", "Absolute", "Starrk"},
-                {"Ulquiarra", "Absolute", "Ulquiorra"},
-                {"Diavola", "Immortal", "Diavolo"},
-                {"Doumo", "Immortal", "Douma"},
-                {"Kurimi Tokisaki", "Immortal", "Kurumi Tokisaki"},
-                {"Ubuyashoki", "Supreme", "Ubuyashiki"},
-                {"Muzon Kibutsuji", "Supreme", "Muzan Kibutsuji"},
-                {"Saint Soturn", "Supreme", "Saint Saturn"},
-                {"Zamosu", "Supreme", "Zamasu"},
-            }},
-            {name = "Limited", units = {
-                {"Jaw Titan", "Cosmic"},
-                {"Beast Titan", "Cosmic"},
-                {"Female Titan", "Divine"},
-                {"Armored Titan", "Divine"},
-                {"Warhammer Titan", "Omniversal"},
-                {"Smart Collosal", "Omniversal"},
-                {"Freedom Titan", "Eternal"},
-                {"Ackerman", "Primordial"},
-                {"Yeager", "Exclusive"},
-            }},
-            {name = "Olympus", units = {
-                {"Loki", "Cosmic"},
-                {"Qin Shi Huang", "Divine"},
-                {"Poseidon", "Omniversal"},
-                {"Thor", "Eternal"},
-                {"Hades", "Primordial"},
-                {"Buddha", "Primordial"},
-                {"Zeus", "Exclusive"},
-                {"Kaido Dragon", "Godlike"},
-            }},
-            {name = "Craft Machine", units = {
-                {"Yusuko (Demon)", "Immortal", "Yusuke (Demon)"},
-                {"Hiel (Darkness Flame)", "Supreme", "Hiei (Darkness Flame)"},
-                {"The Batmann Who Laughs", "Supreme", "The Batman Who Laughs"},
-                {"Narato Baryon", "Supreme", "Naruto Baryon"},
-                {"Lufy Sun God (Gear 6)", "Divinity", "Luffy Sun God (Gear 6)"},
-            }},
-            {name = "Summon", units = {
-                {"Gorren Loggan", "Above All", "Gurren Laggan"},
-                {"Ulquiarra Awakened", "Above All", "Ulquiorra Awakened"},
-                {"Rimuro Awakened", "Above All", "Rimuru Awakened"},
-                {"Borus Awakened", "Divinity", "Boros Awakened"},
-                {"Yoroichi Awakened", "Divinity", "Yoruichi Awakened"},
-                {"Demon King Tonjiro", "Divinity", "Demon King Tanjiro"},
-                {"Kishen", "Divinity", "Kishin"},
-                {"Funny Volentine", "Supreme", "Funny Valentine"},
-                {"Koshimo Awakened", "Supreme", "Kashimo Awakened"},
-                {"Eta", "Supreme", "Eto"},
-                {"Higoruma", "Supreme", "Higuruma"},
-                {"Rim Oni", "Immortal", "Rem Oni"},
-                {"Ohmo", "Immortal", "Ohma"},
-                {"Polnoref", "Immortal", "Polnaref"},
-                {"Narato & Sasoke", "Above All", "Naruto And Sasuke"},
-                {"Yuja & Todu", "Above All", "Yuji And Todo"},
-                {"Ichiga & Hollow Ichiga", "Above All", "Ichigo And Hollow Ichigo"},
-                {"Brazilian Mikoo", "Divinity", "Brazilian Miku"},
-                {"Gan & Killoa", "Divinity", "Gon And Killua"},
-                {"Saul & Moka", "Divinity", "Soul And Maka"},
-                {"Meliodus Demon King", "Divinity", "Meliodas Demon King"},
-                {"Xeno Goko", "Divinity", "Xeno Goku"},
-                {"Rim & Rom", "Supreme", "Rem And Ram"},
-                {"Tetsua", "Supreme", "Tetsuo"},
-                {"Ryoko Kisarogi", "Supreme", "Ryuko Kisaragi"},
-                {"Rudeos Greyrot", "Supreme", "Rudeus Greyrat"},
-                {"Battle Boast", "Supreme", "Battle Beast"},
-                {"Neferpitoo", "Immortal", "Neferpitou"},
-                {"Obita Uchiho", "Immortal", "Obito Uchiha"},
-                {"Kei Uzoki", "Immortal", "Kei Uzuki"},
-                {"Onya Forgor", "Immortal", "Anya Forger"},
-                {"Vegota SSJ3 (Daimo)", "Immortal", "Vegeta SSJ3 (Daima)"},
-                {"Rin Amamio (Jokor)", "Immortal", "Ren Amamiya (Joker)"},
-                {"Osarogy", "Immortal", "Osaragi"},
-            }},
-            {name = "Christmas", units = {
-                {"Rukio (Bankai)", "Above All", "Rukia (Bankai)"},
-                {"Krampus Sukuno", "Divinity", "Krampus Sukuna"},
-                {"Santa Saitoma", "Divinity", "Santa Saitama"},
-                {"Santa Gozo", "Divinity", "Santa Gojo"},
-                {"Hitsugoya True Form", "Supreme", "Hitsugaya True Form"},
-                {"Tsaritso", "Supreme", "Tsaritsa"},
-                {"Santa Whitebeerd", "Supreme", "Santa Whitebeard"},
-                {"Tobiramo", "Immortal", "Tobirama"},
-                {"Uraumi", "Immortal", "Uraume"},
-                {"Todoroko (Santa)", "???", "Todoroki (Santa)"},
-                {"Emillia", "???", "Emilia"},
-                {"Ghiacco", "Absolute", "Ghiaccio"},
-                {"Hako Ninja", "Absolute", "Haku Ninja"},
-                {"Monett", "Godlike", "Monet"},
-                {"Cirrno", "Godlike", "Cirno"},
-                {"Yeti", "Exclusive"},
             }},
         },
     }
@@ -677,9 +411,9 @@ modules["GUI/UnitDirectory"] = function(app)
     for i,name in ipairs(data.rarities) do
         rarityColor[name]=palette[(i-1)%#palette+1]
     end
-    for index,group in ipairs(data.groups) do
+    for index,group in ipairs(data.stages) do
         for _,row in ipairs(group.units) do
-            local keywords={row[1],row[2],group.name}
+            local keywords={row[1],row[2],group.label,group.name}
             if row[3] then table.insert(keywords,row[3]) end
             if row[2]=="???" then table.insert(keywords,"Mystery") end
             table.insert(units,{name=row[1],category=index,rarity=row[2],alias=row[3],
@@ -747,10 +481,10 @@ modules["GUI/UnitDirectory"] = function(app)
         title.Text=entry.name
         alias.Text="ชื่อในไฟล์   "..(entry.alias or entry.name)
         local stage=data.stages[entry.category]
-        source.Text=data.groups[entry.category].name..(stage and "   ·   "..stage.name.."\nSpeed แนะนำ  "..v.compact(stage.recommended) or "")
+        source.Text=stage.label.."   ·   "..stage.name.."\nSpeed แนะนำ  "..v.compact(stage.recommended)
         pin.Text=v.goal==entry and "เลิกปักหมุด" or "ปักหมุดเป็นเป้าหมาย"
     end
-    -- Recycle a screenful of rows even when all 414 entries are shown.
+    -- Recycle a screenful of rows even when all entries are shown.
     local rows, step, inset={},58,0
     local function makeRow(i)
         local row=button(list,"Row"..i,"",px(0,0),dim(1,-5,0,step-5),c.raised,c.white,function()
@@ -788,11 +522,11 @@ modules["GUI/UnitDirectory"] = function(app)
                 row.rank.TextColor3=color
                 if menu then
                     row.title.Size=dim(1,-60,0,24)
-                    row.detail.Text=menu=="Group" and "เลือกหมวดนี้" or "เลือกระดับนี้"
+                    row.detail.Text=menu=="Group" and "เลือกด่านนี้" or "เลือกระดับนี้"
                     row.rank.Text=""
                 else
                     row.title.Size=dim(1,-152,0,24)
-                    row.detail.Text=data.groups[entry.category].name..(entry.alias and "   /   "..entry.alias or "")
+                    row.detail.Text=data.stages[entry.category].label..(entry.alias and "   /   "..entry.alias or "")
                     row.rank.Text=entry.rarity
                 end
             end
@@ -803,16 +537,16 @@ modules["GUI/UnitDirectory"] = function(app)
     list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
     redraw=function()
         table.clear(filtered)
-        groupButton.Text=menu=="Group" and "กลับ" or ((selectedGroup and data.groups[selectedGroup].name or "ทุกหมวด").."  ▾")
+        groupButton.Text=menu=="Group" and "กลับ" or ((selectedGroup and data.stages[selectedGroup].label or "ทุกด่าน").."  ▾")
         rankButton.Text=menu=="Rarity" and "กลับ" or ((selectedRank or "ทุกระดับ").."  ▾")
         groupButton.TextColor3=(selectedGroup or menu=="Group") and c.lilac or c.dim
         rankButton.TextColor3=(selectedRank or menu=="Rarity") and c.pink or c.dim
         if menu then
             local byGroup=menu=="Group"
-            summary.Text=byGroup and "เลือกด่านหรือหมวด" or "เลือกระดับความหายาก"
-            table.insert(filtered,{name=byGroup and "ทุกหมวด" or "ทุกระดับ"})
+            summary.Text=byGroup and "เลือกด่าน" or "เลือกระดับความหายาก"
+            table.insert(filtered,{name=byGroup and "ทุกด่าน" or "ทุกระดับ"})
             if byGroup then
-                for i,g in ipairs(data.groups) do table.insert(filtered,{name=g.name,value=i}) end
+                for i,g in ipairs(data.stages) do table.insert(filtered,{name=g.label.."   ·   "..g.name,value=i}) end
             else
                 for _,r in ipairs(data.rarities) do table.insert(filtered,{name=r,value=r}) end
             end
@@ -825,7 +559,7 @@ modules["GUI/UnitDirectory"] = function(app)
                     table.insert(filtered,unit)
                 end
             end
-            summary.Text=("พบ %d จาก %d ชื่อ   ·   รวมยูนิตกิจกรรม"):format(#filtered,#units)
+            summary.Text=("พบ %d จาก %d ชื่อ   ·   เฉพาะด่านปกติ"):format(#filtered,#units)
         end
         empty.Visible=#filtered==0
         list.CanvasPosition=Vector2.zero
@@ -864,7 +598,7 @@ modules["GUI/UnitDirectory"] = function(app)
         local chip=frame(row,"Badge",px(10,9),px(36,36),c.track,10)
         label(chip,"Number",("%02d"):format(index),px(0,0),dim(1,0,1,0),15,c.lilac,true,center)
         label(row,"StageName",stage.name,px(57,4),dim(1,-68,0,25),15,c.white,true)
-        label(row,"Units",#data.groups[index].units.." ยูนิต",px(57,27),px(79,20),13,c.dim,false)
+        label(row,"Units",#stage.units.." ยูนิต",px(57,27),px(79,20),13,c.dim,false)
         label(row,"Suggested","Speed "..v.compact(stage.recommended).."  ›",px(130,25),dim(1,-143,0,24),13,c.mint,true,right)
     end
     stages.CanvasSize=px(0,38+60*#data.stages)
@@ -880,7 +614,7 @@ modules["GUI/UnitProgress"] = function(app)
     local right=Enum.TextXAlignment.Right
     local home,training=v.pages[1],v.pages[2]
     local mainCount=0
-    for index in ipairs(data.stages) do mainCount+=#data.groups[index].units end
+    for _,stage in ipairs(data.stages) do mainCount+=#stage.units end
 
     local function meter(parent,y,color)
         local track=frame(parent,"Track",px(15,y),dim(1,-30,0,6),c.track,3)
@@ -1002,7 +736,7 @@ modules["GUI/UnitProgress"] = function(app)
             end
         elseif stage then
             nextGoal=stage.recommended
-            goal.Text="Speed แนะนำ  "..data.groups[unit.category].name.."   ·   "..fmt(nextGoal)
+            goal.Text="Speed แนะนำ  "..stage.label.."   ·   "..fmt(nextGoal)
         else
             goal.Text="รอข้อมูล Rebirth จากเกม"
         end
@@ -1012,7 +746,7 @@ modules["GUI/UnitProgress"] = function(app)
         packs.Text=fmt(number("Packs"))
         treadmill(tl,#data.trainingRates)
         base(bl,24)
-        targetTitle.Text=unit and "เป้าหมาย   ·   "..data.groups[unit.category].name.."   /   "..unit.rarity or "สมุดยูนิต   ·   "..mainCount.." ชื่อในด่านหลัก"
+        targetTitle.Text=unit and "เป้าหมาย   ·   "..stage.label.."   /   "..unit.rarity or "สมุดยูนิต   ·   "..mainCount.." ชื่อในด่านหลัก"
         targetName.Text=unit and unit.name or "เลือกยูนิตเพื่อปักหมุดที่นี่"
         local owned,rewards=number("MainUnitsUnlocked"),number("MainRewardsClaimed")
         totals.Visible=owned~=nil or rewards~=nil
