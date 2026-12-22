@@ -2204,6 +2204,10 @@ modules["GUI/Animation"] = function(app)
     local Tween, px, session = app.Tween, app.px, app.session
 
     local function animate(object, properties, duration, easing)
+        if session.lowPower then
+            for key,value in pairs(properties) do object[key]=value end
+            return
+        end
         local ok = pcall(function()
             Tween:Create(object, TweenInfo.new(duration or 0.16, easing or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties):Play()
         end)
@@ -2340,7 +2344,7 @@ modules["GUI/Window"] = function(app)
     end
     local mark = logo(header)
     mark.Position = px(14, 10)
-    text(header, "Brand", "MOODENG", px(66, 0), px(105, 60), 18, C.text, true)
+    local brand = text(header, "Brand", "MOODENG", px(66, 0), px(105, 60), 18, C.text, true)
     local subtitle = text(header, "Subtitle", "HUNT  /  6.1", px(172, 1), px(94, 60), 12, C.iris, true)
     local counter = text(header, "Counter", "ล้ม  0", dim(1, -210, 0, 13), px(78, 34), 14, C.dim, true, Enum.TextXAlignment.Right)
     frame(header, "Baseline", px(0, 58), dim(1, 0, 0, 1), C.border).BackgroundTransparency = 0.4
@@ -2574,9 +2578,8 @@ modules["GUI/Window"] = function(app)
     -- เก็บตำแหน่งเทียบกับทั้งจอ แยกจากขนาดหน้าต่างและพื้นที่ว่างรอบขอบจอ
     local function positionPanel(x, y, remember)
         local viewport = surface.AbsoluteSize
-        local reserve = math.min(pxW, 215 * scale.Scale, viewport.X * 0.75)
-        ox = math.clamp(x, reserve - pxW, viewport.X - math.min(reserve, 142))
-        oy = math.clamp(y, 4, math.max(4, viewport.Y - math.ceil(60 * scale.Scale) - 4))
+        ox = math.clamp(x, 8, math.max(8,viewport.X - pxW - 8))
+        oy = math.clamp(y, 8, math.max(8,viewport.Y - pxH - 8))
         host.Position = px(ox, oy)
         if remember then
             slot.x, slot.y = ox / viewport.X, oy / viewport.Y
@@ -2634,7 +2637,7 @@ modules["GUI/Window"] = function(app)
         field.Position, field.Size = px(gap, 0), dim(1, -gap-6, 0, 36)
         search.TextSize = narrow and 13 or 15
         if app.navigation then
-            app.navigation.layout(side,narrow,width,height)
+            app.navigation.layout(side,narrow,width,height,zoom)
         else
         local stride = math.min(narrow and 65 or 48, (height - 87) / #tabs)
         for order, i in ipairs({1, 2, 3, 10, 9, 8, 6, 12, 4, 11, 7, 5}) do
@@ -2662,17 +2665,33 @@ modules["GUI/Window"] = function(app)
             local offset = tight and 155 or 184
             library.Position, library.Size = px(0, offset), dim(1, 0, 1, -offset)
         end
-        local compactHeader = width < 560
-        ui.grab.Visible = width >= 660
+        -- Keep primary controls usable even when the whole panel is scaled down.
+        local hit = math.clamp(math.ceil(34/zoom),34,52)
+        local controls = 11+hit*3+8
+        for i,b in ipairs({close,maximize,shrink}) do
+            b.Position = dim(1,-11-hit*i-4*(i-1),0,(60-hit)/2)
+            b.Size = px(hit,hit)
+            b.TextSize = math.floor(hit*0.62)
+        end
+        local sq = session.expanded and 10 or 12
+        local center=(hit-sq)/2
+        square.Position = px(center-(session.expanded and 2 or 0),center+(session.expanded and 2 or 0))
+        ui.restore.Position = px(center+2,center-2)
+        local compactHeader = width-controls < 485
+        ui.grab.Visible = width-controls >= 545
         subtitle.Visible = not compactHeader
         local resuming=app.resume and app.resume.pending~=nil
         slimStop.Visible = resuming or (session.running and not detail.Visible
             and not (session.page==16 and app.progression and app.progression.active))
         slimStop.Text = resuming and "ยกเลิก" or "หยุด"
         ui.badge.Visible = not compactHeader and not slimStop.Visible
-        counter.Visible = not (compactHeader and slimStop.Visible)
-        slimStop.Position = dim(1, -198, 0, 13)
-        counter.Position = dim(1, slimStop.Visible and -283 or -210, 0, 13)
+        brand.TextSize = width-controls<250 and 15 or 18
+        brand.Size = px(math.min(105,width-controls-(slimStop.Visible and 140 or 66)),60)
+        counter.Visible = width-controls >= (slimStop.Visible and 340 or 260)
+        slimStop.Position = dim(1,-controls-68,0,(60-hit)/2)
+        slimStop.Size = px(60,hit)
+        counter.Position = dim(1,-controls-(slimStop.Visible and 158 or 89),0,13)
+        ui.badge.Position = dim(1,-controls-209,0,12)
         session.iconX, session.iconY = math.clamp(session.iconX, 6, sw-44), math.clamp(session.iconY, 6, sh-44)
         launch.Position = px(session.iconX, session.iconY)
     end
@@ -2689,17 +2708,11 @@ modules["GUI/Window"] = function(app)
         session.drag = nil
         session.folded = value
         if session.folded then
-            search:ReleaseFocus()
-            if ui.findGear then ui.findGear:ReleaseFocus() end
-            if ui.lootQuery then ui.lootQuery:ReleaseFocus() end
-            if ui.lootAmount then ui.lootAmount:ReleaseFocus() end
-            if ui.traitSearch then ui.traitSearch:ReleaseFocus() end
+            local focus=UIS:GetFocusedTextBox()
+            if focus and focus:IsDescendantOf(screen) then focus:ReleaseFocus() end
             host.Visible = false
             launch.Visible = not session.isIntro
         elseif not session.isIntro then
-            if slot and (ox < 0 or oy + pxH > surface.AbsoluteSize.Y or ox + pxW > surface.AbsoluteSize.X) then
-                slot.x, slot.y = nil, nil
-            end
             reveal()
         end
     end
@@ -2715,6 +2728,11 @@ modules["GUI/Window"] = function(app)
     beginDrag(header, "move")
     beginDrag(grip, "size")
     beginDrag(launch, "icon")
+    launch.Activated:Connect(function(input)
+        -- Mouse and touch taps are already handled by the drag end listener.
+        if input and (input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch) then return end
+        if session.folded then fold(false) end
+    end)
     listen(UIS.InputChanged, function(input)
         if not session.drag then return end
         if input ~= session.drag.input and not (session.drag.input.UserInputType == Enum.UserInputType.MouseButton1
@@ -2836,6 +2854,9 @@ modules["Core/Recovery"] = function(app)
             app.catalog.sync = noop
             app.catalog.unavailable = true
         end,
+        ["Core/ProfileStore"] = function()
+            app.createProfileStore=nil
+        end,
         ["Core/AutoSave"] = function()
             app.profile = {start=noop, save=noop, tick=noop, forget=noop, reconcile=unavailable, waiting=unavailable}
         end,
@@ -2930,6 +2951,9 @@ modules["Core/Recovery"] = function(app)
         end,
         ["GUI/Pilot"] = function()
             app.pilotUI,app.showPilot,app.pilotBottom=nil,nil,nil
+        end,
+        ["GUI/HuntStatus"] = function()
+            app.huntStatus=nil
         end,
         ["GUI/Overview"] = function(name)
             app.overview,app.disabled[13]=nil,name
@@ -7021,6 +7045,131 @@ modules["Features/Statistics"] = function(app)
 end
 -- END MODULE Features/Statistics
 
+-- MODULE Core/ProfileStore
+-- Verified profile storage. A backup only contains portable settings.
+modules["Core/ProfileStore"] = function(app)
+    function app.createProfileStore(path,read,write,exists,decode,notice)
+        local store={}
+        local backupPath=path..".bak"
+        local writable=false
+        local stored,backedUp,pending,blocked
+        local retryAt,failures,busy,uncertain=0,0,false,false
+        local delays={1,2,4,8}
+
+        local function readPath(file)
+            if type(read)~="function" then return nil,"disabled" end
+            local knownPresent=false
+            if type(exists)=="function" then
+                local ok,present=pcall(exists,file)
+                if ok and present==false then return nil,"absent" end
+                knownPresent=ok and present==true
+            end
+            local ok,raw=pcall(read,file)
+            if ok and type(raw)=="string" then return raw end
+            if knownPresent then return nil,"unreadable" end
+            local reason=not ok and tostring(raw):lower() or ""
+            if reason:find("no such file",1,true) or reason:find("file not found",1,true)
+                or reason:find("cannot find the file",1,true) then
+                return nil,"absent"
+            end
+            return nil,"unreadable"
+        end
+
+        local function verified(file,code)
+            local ok,result=pcall(write,file,code)
+            if not ok or result==false then return false end
+            local success,raw=pcall(read,file)
+            return success and raw==code
+        end
+
+        function store.load()
+            local raw,status=readPath(path)
+            writable=type(write)=="function" and (raw~=nil or status=="absent")
+            if not raw then
+                if status=="unreadable" then
+                    notice("อ่านไฟล์เดิมไม่ได้ • ระงับการเขียนทับ","warn")
+                else
+                    notice("ยังไม่บันทึกลงเครื่อง • เก็บรหัสสำรองไว้","info")
+                end
+                return
+            end
+            local apply=decode(raw,true)
+            if not apply then
+                writable=false
+                notice("ไฟล์เดิมไม่ถูกต้อง • ลองโหลดสำรอง","warn")
+                return
+            end
+            stored=raw
+            notice(writable and "โหลดจากเครื่องแล้ว" or "อ่านได้อย่างเดียว • เก็บรหัสสำรองไว้",writable and "ok" or "info")
+            return apply
+        end
+
+        function store.backup()
+            local code=readPath(backupPath)
+            if code and decode(code,false) then return code end
+        end
+
+        function store.canWrite()
+            return writable
+        end
+
+        local function portable(code)
+            return (code:gsub("!J[123DQR]%x*$",""):gsub("!V%d+$",""))
+        end
+        local function persist(code)
+            -- A version change alone should not rotate out the last distinct settings.
+            local previous=stored and portable(stored)
+            if previous and previous~=portable(code) and previous~=backedUp then
+                if not decode(previous,false) or not verified(backupPath,previous) then
+                    return false,"สำรองโปรไฟล์ไม่ได้"
+                end
+                backedUp=previous
+            end
+            uncertain=true
+            if not verified(path,code) then return false,"ยืนยันการบันทึกไม่ได้" end
+            stored,uncertain=code,false
+            return true
+        end
+
+        function store.save(code,now,manual)
+            if busy or not writable then return end
+            if pending~=code then
+                if (failures>0 or blocked) and code==stored and not uncertain then
+                    notice("กลับมาใช้ค่าที่บันทึกไว้แล้ว","ok")
+                end
+                failures,retryAt,pending,blocked=0,0,code,nil
+            end
+            if code==stored and not uncertain then return end
+            if manual then failures,retryAt,blocked=0,0,nil end
+            if blocked or now<retryAt then return end
+            if not decode(code,true) then
+                blocked=true
+                notice("รูปแบบรหัสไม่ถูกต้อง • ระงับการเขียน","warn")
+                return
+            end
+            busy=true
+            local ok,saved,message=pcall(persist,code)
+            busy=false
+            if ok and saved then
+                failures,retryAt=0,0
+                notice("บันทึกและตรวจไฟล์แล้ว","ok")
+                return
+            end
+            failures+=1
+            local delay=delays[failures]
+            if not delay then
+                blocked=true
+                notice("บันทึกไม่ได้ • กดลองใหม่หรือคัดลอกรหัส","warn")
+            else
+                retryAt=now+delay
+                notice((message or "บันทึกไม่ได้").." • ลองใหม่ใน "..delay.." วิ","warn")
+            end
+        end
+        return store
+    end
+end
+-- END MODULE Core/ProfileStore
+
 -- MODULE Core/AutoSave
 modules["Core/AutoSave"] = function(app)
     local C, Players, accent, armory, button = app.C, app.Players, app.accent, app.armory, app.button
@@ -7395,43 +7544,24 @@ modules["Core/AutoSave"] = function(app)
         local import = button(box, "ImportConfig", "ใช้รหัส", dim(0.5,5,0,111), dim(0.5,-16,0,43), C.base, 14)
         -- บันทึกเป้าหมายที่ต้องทำต่อไว้กับข้อมูลผู้เล่นและเกมเดียวกัน ไม่เก็บยอดเงิน
         local path = ("MoodengHunt_%.0f_%.0f.txt"):format(game.PlaceId, player.UserId)
-        local read, write, exists = readfile, writefile, isfile
-        local fileOK, stored, failed = false, nil, nil
-        local state = text(box, "SaveState", "", px(13,161), dim(1,-22,0,26), 13, C.dim)
-        box.Size = dim(1,-7,0,196)
-        ui.sizing.Position, ui.exit.Position = px(0,630), px(0,686)
-        settings.CanvasSize = px(0,744)
-        local function storageNotice(message, tone)
-            state.Text, state.TextColor3 = message, tone or C.dim
+        local state = text(box,"SaveState","",px(13,160),dim(1,-22,0,40),13,C.dim)
+        state.TextWrapped=true
+        local localFiles=app.createProfileStore and type(readfile)=="function"
+        local retry=button(box,"RetrySave","ลองบันทึกใหม่",px(11,207),dim(.5,-16,0,42),C.base,13)
+        local backup=button(box,"LoadBackup","โหลดสำรอง",dim(.5,5,0,207),dim(.5,-16,0,42),C.base,13)
+        retry.Visible=localFiles and type(writefile)=="function" or false
+        backup.Visible=localFiles or false
+        local h=localFiles and 260 or 208
+        box.Size=dim(1,-7,0,h)
+        ui.sizing.Position,ui.exit.Position=px(0,434+h),px(0,490+h)
+        settings.CanvasSize=px(0,548+h)
+        local function storageNotice(message,level)
+            state.Text=message
+            state.TextColor3=level=="ok" and C.mint or level=="warn" and C.honey or C.dim
+            profile.storageLevel,profile.storageMessage=level,message
         end
-        local function loadFile()
-            storageNotice("จำได้เฉพาะรอบนี้ • เก็บรหัสไว้ใช้ครั้งหน้า",C.honey)
-            if type(read) ~= "function" then return end
-            fileOK = type(write) == "function"
-            if type(exists) == "function" then
-                local ok, present = pcall(exists,path)
-                if ok and present == false then return end
-            end
-            local ok, raw = pcall(read,path)
-            if not ok then
-                -- เมื่อยืนยันไม่ได้ว่าเป็นไฟล์ใหม่ ห้ามเขียนทับข้อมูลที่อ่านไม่สำเร็จ
-                local reason = tostring(raw):lower()
-                local missing = reason:find("missing",1,true) or reason:find("no such file",1,true)
-                    or reason:find("not found",1,true) or reason:find("cannot find",1,true)
-                if not missing then fileOK = false end
-                return
-            end
-            local apply = type(raw) == "string" and decode(raw,true)
-            if not apply then
-                fileOK = false
-                storageNotice("ไฟล์เดิมไม่ถูกต้อง • เก็บรหัสสำรองไว้", C.honey)
-                return
-            end
-            stored = raw
-            storageNotice(fileOK and "โหลดจากเครื่องแล้ว • บันทึกอัตโนมัติ" or "อ่านได้อย่างเดียว • เก็บรหัสสำรองไว้",fileOK and C.mint or C.honey)
-            return apply
-        end
-        function profile.save()
+        local store=app.createProfileStore and app.createProfileStore(path,readfile,writefile,isfile,decode,storageNotice)
+        function profile.save(manual)
             local portable=encode()
             local code=portable
             local version=game.PlaceVersion
@@ -7446,23 +7576,7 @@ modules["Core/AutoSave"] = function(app)
                 local ok = pcall(function() player:SetAttribute(attribute, code) end)
                 if ok then previousCode = code end
             end
-            if fileOK and code ~= stored and code ~= failed then
-                if not decode(code,true) then
-                    storageNotice("บันทึกลงเครื่องไม่ได้ • ตรวจรหัส", C.honey)
-                    failed = code
-                    return portable
-                end
-                local ok = pcall(write,path,code)
-                local saved, contents = false, nil
-                if ok then saved, contents = pcall(read,path) end
-                if saved and contents == code then
-                    stored, failed = code, nil
-                    storageNotice("บันทึกอัตโนมัติลงเครื่องแล้ว",C.mint)
-                else
-                    failed = code
-                    storageNotice("เขียนไฟล์ไม่ได้ • คัดลอกรหัสสำรอง",C.honey)
-                end
-            end
+            if store then store.save(code,time(),manual==true) end
             return portable
         end
         function profile.tick(now)
@@ -7472,7 +7586,12 @@ modules["Core/AutoSave"] = function(app)
             end
         end
         function profile.start(stopFarm, refresh)
-            local fromFile = loadFile()
+            local fromFile = store and store.load()
+            retry.Visible=store and store.canWrite() or false
+            if not retry.Visible then
+                backup.Position,backup.Size=px(11,207),dim(1,-22,0,42)
+            end
+            if not store then storageNotice("เก็บรหัสไว้ใช้ครั้งหน้า • ระบบไฟล์ไม่พร้อม","warn") end
             local apply = decode(player:GetAttribute(attribute),true) or fromFile or decode(config.profileCode)
                 or decode(player:GetAttribute("MoodengHuntProfileV3"))
             if apply then apply() end
@@ -7481,6 +7600,18 @@ modules["Core/AutoSave"] = function(app)
                     if who == player and not session.closed then profile.save() end
                 end)
             end
+            retry.Activated:Connect(function()
+                profile.save(true)
+            end)
+            backup.Activated:Connect(function()
+                local preview=store and store.backup()
+                if preview then
+                    profileField.Text=preview
+                    note.Text,note.TextColor3="ตรวจรหัสสำรองแล้วกด ใช้รหัส",C.mint
+                else
+                    note.Text,note.TextColor3="ไม่พบสำเนาที่อ่านได้ • ยังใช้ค่าเดิม",C.honey
+                end
+            end)
             export.Activated:Connect(function()
                 local code = profile.save()
                 profileField.Text = code
@@ -13720,18 +13851,117 @@ modules["GUI/Overview"] = function(app)
         end
     end)
     function overview.refresh()
-        local open=session.page==13
+        local open=session.page==13 and not session.showStatus
         board.Visible,queue.Visible=open,open
         if open then render() end
     end
     function overview.tick(now)
-        if session.page~=13 or session.folded or now<(nextUpdate or 0) then return end
-        nextUpdate=now+.35
+        if session.page~=13 or session.showStatus or session.folded or now<(nextUpdate or 0) then return end
+        nextUpdate=now+(session.lowPower and 1 or .35)
         render()
     end
     app.overview=overview
 end
 -- END MODULE GUI/Overview
+
+-- MODULE GUI/HuntStatus
+-- Read only the player's displayed text and the game's own loan deadline.
+modules["GUI/HuntStatus"] = function(app)
+    if not app.overview then return end
+    local c,px,dim=app.C,app.px,app.dim
+    local session,player=app.session,app.player
+    local board=app.new("ScrollingFrame",app.content,{
+        Name="HuntStatus",Position=px(0,44),Size=dim(1,0,1,-44),CanvasSize=px(0,409),
+        Visible=false,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,
+        ScrollBarImageColor3=c.border,ScrollingDirection=Enum.ScrollingDirection.Y,
+    })
+    local function card(id,y,h,title,color)
+        local box=app.frame(board,id,px(0,y),dim(1,-6,0,h),c.row,11)
+        app.text(box,"Caption",title,px(13,6),dim(1,-26,0,23),14,color,true)
+        local line=app.text(box,"Value","",px(13,29),dim(1,-26,1,-34),14,c.text,true)
+        line.TextWrapped=true
+        return line
+    end
+    local event=card("EventTimer",0,78,"กิจกรรม",c.mint)
+    local loan=card("LoanTimer",86,78,"ของยืมผู้เล่นใหม่",c.honey)
+    local tutorial=card("TutorialTracker",172,112,"บทสอนปัจจุบัน",c.iris)
+    local buff=card("BuffMonitor",292,108,"บัฟที่แสดงในเกม",c.mint)
+    local low=app.button(app.content,"LowPower","",dim(1,-143,0,0),px(137,38),c.row,13)
+    low.Visible=false
+
+    local function visibleText(...)
+        local node=app.gui
+        for i=1,select("#",...) do
+            node=node:FindFirstChild((select(i,...)))
+            if not node or (node:IsA("ScreenGui") and not node.Enabled)
+                or (node:IsA("GuiObject") and not node.Visible) then return nil end
+        end
+        if not (node:IsA("TextLabel") or node:IsA("TextButton")) then return nil end
+        local s=node.ContentText or node.Text
+        if s and s:find("%S") then return s end
+        return nil
+    end
+
+    local warnedUntil,warnedWeapon
+    local function loanStatus()
+        local weapon=player:GetAttribute("LoanWeapon")
+        local pending=player:GetAttribute("LoanPending")
+        local deadline=player:GetAttribute("LoanEnd")
+        if type(pending)=="string" and pending:find("%S")
+            and (pending==weapon or type(weapon)~="string" or not weapon:find("%S")) then
+            return pending.."  ·  รอเริ่มนับเวลา"
+        end
+        if type(weapon)~="string" or not weapon:find("%S") then return "ยังไม่มีข้อมูลของยืม" end
+        if type(deadline)~="number" or not (deadline>0 and deadline<math.huge) then return weapon.."  ·  รอเวลา" end
+        local ok,now=pcall(function() return workspace:GetServerTimeNow() end)
+        if not ok or type(now)~="number" then return weapon.."  ·  รอเวลาเซิร์ฟเวอร์" end
+        local left=math.ceil(deadline-now)
+        if left<=0 then return weapon.."  ·  หมดเวลาแล้ว" end
+        if left<=60 and (warnedUntil~=deadline or warnedWeapon~=weapon) and app.debugLog then
+            warnedUntil,warnedWeapon=deadline,weapon
+            app.debugLog.event("ของยืม",weapon.." เหลือไม่เกิน 1 นาที","warn","ตรวจเวลาคืนของที่หน้าสถานะ",true)
+        end
+        if left>=3600 then return ("%s  ·  %d:%02d:%02d"):format(weapon,left//3600,left//60%60,left%60) end
+        return ("%s  ·  %02d:%02d"):format(weapon,left//60,left%60)
+    end
+    local function update()
+        local remaining=loanStatus()
+        if not board.Visible or session.folded then return end
+        loan.Text=remaining
+        event.Text=visibleText("MenuUi","BoostBar") or "ยังไม่มีแถบเวลากิจกรรม"
+        local objective=visibleText("TutorialCoach","Stack","Objective")
+        local hint=visibleText("TutorialCoach","Stack","Hint")
+        tutorial.Text=objective and (objective..(hint and "  ·  "..hint or "")) or hint or "ไม่มีบทสอนแสดงอยู่"
+        local detail=visibleText("BuffUi","Root","Detail","Line")
+        local total=visibleText("BuffUi","Root","Detail","Total")
+        buff.Text=detail and (detail..(total and "  ·  "..total or "")) or total or "เปิดหน้าบัฟในเกมเพื่อดูข้อมูล"
+    end
+    local ui={}
+    function ui.refresh()
+        local show=session.page==13 and session.showStatus==true
+        local entering=show and not board.Visible
+        board.Visible,low.Visible=show,show
+        if not show then return end
+        app.ui.heading.Text="สถานะ"
+        low.Text="ประหยัด  ·  "..(session.lowPower and "เปิด" or "ปิด")
+        low.TextColor3=session.lowPower and c.mint or c.dim
+        if entering then update() end
+    end
+    low.Activated:Connect(function()
+        session.lowPower=not session.lowPower
+        ui.refresh()
+    end)
+    local due=0
+    app.listen(app.Run.Heartbeat,function()
+        if session.closed or not app.screen.Parent then return end
+        local now=time()
+        if now<due then return end
+        due=now+(session.lowPower and 2 or 1)
+        update()
+    end)
+    app.huntStatus=ui
+end
+-- END MODULE GUI/HuntStatus
 
 -- MODULE Core/Compatibility
 -- ตรวจเฉพาะข้อมูลที่โหลดอยู่ฝั่งผู้เล่น ไม่เรียกใช้ปุ่มร้านหรือเริ่มงาน
@@ -14227,7 +14457,7 @@ modules["GUI/Debug"] = function(app)
     local untilTime=0
     toast.Activated:Connect(function()
         toast.Visible=false
-        if app.session.folded then return end
+        if app.session.folded then app.fold(false) end
         ui.open(2)
     end)
     alerts.Activated:Connect(function()
@@ -14253,17 +14483,17 @@ modules["GUI/Debug"] = function(app)
     local seen,version,redrawAt
     function ui.tick(now)
         if now>=untilTime or not app.config.debugAlerts then toast.Visible=false end
-        if not toast.Visible and app.config.debugAlerts and not session.isIntro and #log.alerts>0 then
+        if not toast.Visible and app.config.debugAlerts and not session.isIntro and log and #log.alerts>0 then
             local entry=table.remove(log.alerts,1)
             edge.Color,toastTop.TextColor3=ink(entry.level),ink(entry.level)
             toastTop.Text=entry.source.."  ·  Debug"
             toastText.Text=entry.message
             toast.Visible,untilTime=true,now+4
         end
-        if session.page~=15 or session.folded then return end
+        if session.page~=15 or session.folded or not log then return end
         local current=compat and compat.version
         if seen~=log.revision or current~=version or (selected==1 and now>=(redrawAt or 0)) then
-            seen,version,redrawAt=log.revision,current,now+.5
+            seen,version,redrawAt=log.revision,current,now+(session.lowPower and 1.5 or .5)
             render()
         end
     end
@@ -14930,9 +15160,12 @@ modules["GUI/Navigation"] = function(app)
         end
         bars[group]={bar=bar,tabs=tabs}
     end
-    strip("home",{
-        {"OverviewTab","งานปัจจุบัน",page(13),13},{"OpenQueue","คิวงาน",items(4),9},{7,"สถิติ"},
-    })
+    local home={{"OverviewTab","งานปัจจุบัน",page(13),13},{"OpenQueue","คิวงาน",items(4),9},{7,"สถิติ"}}
+    if app.huntStatus and app.overview then
+        home[1][2]="ภาพรวม"
+        table.insert(home,{"HomeStatus","สถานะ",function() app.selectPage(13,"status") end,13})
+    end
+    strip("home",home)
     strip("farm",{{1,"มอน"},{2,"บอส"},{3,"บอสเสก"},{9,"ไอเทม"}})
     strip("character",{
         {12,"Traits"},
@@ -14990,7 +15223,7 @@ modules["GUI/Navigation"] = function(app)
             if tab==4 then return "home","OpenQueue" end
             return "farm",9
         end
-        if p==13 then return "home","OverviewTab" end
+        if p==13 then return "home",session.showStatus and "HomeStatus" or "OverviewTab" end
         if p==16 then return "progression" end
         if p==17 then return "chests" end
         if p<=3 then return "farm",p end
@@ -15063,17 +15296,18 @@ modules["GUI/Navigation"] = function(app)
     app.listen(settings:GetPropertyChangedSignal("CanvasPosition"),scrolled)
     if skills then app.listen(skills:GetPropertyChangedSignal("CanvasPosition"),scrolled) end
 
-    function navigation.layout(sideWidth,narrow,width,height)
+    function navigation.layout(sideWidth,narrow,width,height,zoom)
         attach()
         local group=route()
         local hasTabs=bars[group]~=nil
         local right=narrow and 14 or 20
-        local extra=hasTabs and 40 or 0
+        local tabHeight=math.clamp(math.ceil(34/(zoom or 1)),38,52)
+        local extra=hasTabs and tabHeight+2 or 0
         content.Position=px(sideWidth,70+extra)
         content.Size=dim(1,-sideWidth-right,1,-92-extra)
         for id,stripInfo in pairs(bars) do
             stripInfo.bar.Position=px(sideWidth,63)
-            stripInfo.bar.Size=dim(1,-sideWidth-right,0,38)
+            stripInfo.bar.Size=dim(1,-sideWidth-right,0,tabHeight)
             stripInfo.bar.Visible=group==id
             local n=#stripInfo.tabs
             for i,item in ipairs(stripInfo.tabs) do
@@ -15081,7 +15315,8 @@ modules["GUI/Navigation"] = function(app)
                 b.Position,b.Size=dim((i-1)/n,1,0,0),dim(1/n,-2,1,0)
                 if item.icon then item.icon.Visible=false end
                 item.label.Text=item.title
-                item.label.TextSize=narrow and (n>4 and 12 or 13) or 15
+                item.label.TextSize=narrow and (n>4 and 13 or 14) or (tabHeight>40 and 17 or 15)
+                item.label.TextWrapped=narrow
                 item.label.TextXAlignment=Enum.TextXAlignment.Center
                 item.label.Position,item.label.Size=px(0,0),dim(1,0,1,-4)
                 item.line.Position,item.line.Size=dim(0.5,-19,1,-3),px(38,3)
@@ -15204,6 +15439,7 @@ modules["Core/Controller"] = function(app)
         if app.traits then app.traits.refresh() end
         if app.pilotUI then app.pilotUI.refresh() end
         if app.overview then app.overview.refresh() end
+        if app.huntStatus then app.huntStatus.refresh() end
         if app.progressUI then app.progressUI.refresh() end
         if app.chestUI then app.chestUI.refresh() end
         if app.refreshCombat then app.refreshCombat() end
@@ -15466,6 +15702,7 @@ modules["Core/Controller"] = function(app)
         app.statsSection=index==7 and section or nil
         if index==7 and stats.openSection then stats.openSection(section) end
         session.page = index
+        session.showStatus = index==13 and section=="status" and app.huntStatus~=nil
         search.Text = ""
         buildRows()
         if reason and app.showModules then app.showModules(reason) end
@@ -15882,13 +16119,51 @@ modules["GUI/Modules"] = function(app)
     local C, px, dim, settings = app.C, app.px, app.dim, app.settings
     local top = app.pilotBottom or app.ui.exit.Position.Y.Offset + 58
     local toggle = app.button(settings, "ModuleStatus", "", px(0,top), dim(1,-7,0,52), C.row, 14)
-    local caption = app.text(toggle, "Caption", "สถานะโมดูล", px(13,0), dim(1,-136,1,0), 15, C.text, true)
+    local caption = app.text(toggle, "Caption", "ผลการเริ่มต้น", px(13,0), dim(1,-136,1,0), 15, C.text, true)
     local total = app.text(toggle, "Total", "", dim(1,-124,0,0), px(110,52), 14, C.mint, true, Enum.TextXAlignment.Right)
-    local details = app.frame(settings, "ModulesList", px(0,top+58), dim(1,-7,0,0))
+    local health = app.button(settings,"ModuleHealth","",px(0,top+58),dim(1,-7,0,132),C.row,14)
+    local headline=app.text(health,"HealthTitle","",px(12,6),dim(1,-24,0,24),14,C.mint,true)
+    local storage=app.text(health,"Storage","",px(12,29),dim(1,-24,0,45),13,C.dim)
+    local latest=app.text(health,"LastIssue","",px(12,75),dim(1,-24,0,49),13,C.text)
+    storage.TextWrapped,latest.TextWrapped=true,true
+    local rowsTop=top+198
+    local details = app.frame(settings, "ModulesList", px(0,rowsTop), dim(1,-7,0,0))
     details.Visible = false
+    health.Visible = false
+    local function updateHealth()
+        local compat=app.compat
+        local age=compat and compat.checkedAt>0 and math.max(0,math.floor(time()-compat.checkedAt))
+        local issues,waiting=0,0
+        for _,row in ipairs(compat and compat.rows or {}) do
+            if row.level=="warn" or row.level=="error" then issues+=1
+            elseif row.level~="good" then waiting+=1 end
+        end
+        headline.Text=age and ("ตรวจ "..age.." วิที่แล้ว  ·  รอ "..waiting.."  ·  เตือน "..issues) or "ยังไม่มีผลตรวจล่าสุด"
+        headline.TextColor3=(not age or age>5 or issues>0) and C.honey or C.mint
+        storage.Text=app.profile.storageMessage or "ยังไม่มีข้อมูลการบันทึก"
+        storage.TextColor3=app.profile.storageLevel=="warn" and C.honey or C.dim
+        latest.Text=app.debugLog and "ยังไม่มีคำเตือนในประวัติ" or "ประวัติไม่พร้อม"
+        for _,item in ipairs(app.debugLog and app.debugLog.history or {}) do
+            if item.level=="error" or item.level=="warn" then
+                latest.Text=item.stamp.."   ·   "..item.message
+                break
+            end
+        end
+    end
+    health.Activated:Connect(function()
+        if app.debugUI then app.debugUI.open(2) end
+    end)
+    local due=0
+    app.listen(app.Run.Heartbeat,function()
+        if not details.Visible or not settings.Visible or app.session.folded or time()<due then return end
+        due=time()+(app.session.lowPower and 2 or 1)
+        updateHealth()
+    end)
     local function resize()
-        settings.CanvasSize = px(0, top+60 + (details.Visible and #app.modules*38 or 0))
-        caption.Text = details.Visible and "ซ่อนรายการโมดูล" or "สถานะโมดูล"
+        health.Visible=details.Visible
+        settings.CanvasSize = px(0, details.Visible and rowsTop+#app.modules*38+2 or top+60)
+        caption.Text = details.Visible and "ซ่อนผลเริ่มต้น" or "ผลการเริ่มต้น"
+        if details.Visible then updateHealth() end
     end
     function app.showModules(name)
         local index = 1
@@ -15900,7 +16175,7 @@ modules["GUI/Modules"] = function(app)
         end
         details.Visible = true
         resize()
-        settings.CanvasPosition = Vector2.new(0, name and top+58+(index-1)*38 or top)
+        settings.CanvasPosition = Vector2.new(0, name and rowsTop+(index-1)*38 or top)
     end
     toggle.Activated:Connect(function()
         if details.Visible then
@@ -15917,7 +16192,7 @@ modules["GUI/Modules"] = function(app)
         total.Text = good.." / "..count.." พร้อม"
         total.TextColor3 = good==count and C.mint or C.honey
         if info then
-            info.Text = "HUNT 6.1   ·   "..total.Text
+            info.Text = "HUNT 6.1   ·   เปิดได้ "..good.."/"..count
             if good~=count then info.TextColor3 = C.honey end
         end
         details.Size = dim(1,-7,0,count*38)
@@ -15939,6 +16214,11 @@ end
 -- MODULE Core/Main
 -- จุดเริ่มต้น V5 จัดลำดับการโหลดครั้งเดียว ทุกโมดูลใช้ app ชุดเดียวกัน
 local function main(modules)
+    local place = game.PlaceId
+    if place ~= 111347281646457 and place ~= 133151378618377 then
+        warn("[Moodeng] ยังไม่รองรับ Place ID "..tostring(place))
+        return
+    end
     local Players = game:GetService("Players")
     local panelName = "MoodengHuntUI"
     local function launchHunt(player, gui, connections)
@@ -15973,7 +16253,7 @@ local function main(modules)
         end
 
         -- This place has a separate, read-only dashboard. Never start Hunt here.
-        if game.PlaceId == 133151378618377 then
+        if place == 133151378618377 then
             mount("Data/UnitCatalog")
             mount("Core/UnitAdvisor")
             mount("GUI/UnitPanel")
@@ -16012,6 +16292,7 @@ local function main(modules)
         mount("Core/Goals")
         mount("Features/Race")
         mount("Features/Statistics")
+        mount("Core/ProfileStore")
         mount("Core/AutoSave")
         mount("Features/Teleport")
         mount("Features/Supplies")
@@ -16032,6 +16313,7 @@ local function main(modules)
         mount("GUI/Pilot")
         mount("GUI/Combat")
         mount("GUI/Overview")
+        mount("GUI/HuntStatus")
         mount("Core/Compatibility")
         mount("GUI/Debug")
         mount("GUI/Chick")
@@ -16043,20 +16325,7 @@ local function main(modules)
         mount("GUI/Modules")
     end
 
-    -- รอให้ฝั่งผู้เล่นมี PlayerGui ก่อนสร้างหน้าต่าง ไม่ต้องรอแผนที่หรือตัวละคร
-    local function boot()
-        local player, gui
-        local deadline = time() + 30
-        repeat
-            player = Players.LocalPlayer
-            gui = player and player:FindFirstChildOfClass("PlayerGui")
-            if gui then break end
-            task.wait(0.1)
-        until time() >= deadline
-        if not gui then
-            warn("[Moodeng Hunt] ยังไม่พบ LocalPlayer หรือ PlayerGui · รันอีกครั้งหลังเข้าเกม")
-            return
-        end
+    local function boot(player, gui)
         local previous = gui:FindFirstChild(panelName)
         if previous then previous:Destroy() end
         local connections = {}
@@ -16081,7 +16350,20 @@ local function main(modules)
         label.Activated:Connect(function() notice:Destroy() end)
         notice.Parent = gui
     end
-    boot()
+    -- Keep only the newest pending launch. Slow joins should not need a rerun.
+    local key = "MoodengPendingUI"
+    local serial = (tonumber(Players:GetAttribute(key)) or 0) + 1
+    Players:SetAttribute(key,serial)
+    local slowAfter = time() + 30
+    while game.PlaceId == place and Players:GetAttribute(key) == serial do
+        local player = Players.LocalPlayer
+        local gui = player and player:FindFirstChildOfClass("PlayerGui")
+        if gui then
+            boot(player,gui)
+            return
+        end
+        task.wait(time()<slowAfter and 0.1 or 1)
+    end
 end
 -- END MODULE Core/Main
 
