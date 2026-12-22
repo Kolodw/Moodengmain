@@ -10,6 +10,15 @@ local function assemble()
 -- Each unit stores its display name, rarity and optional alternate name.
 modules["Data/UnitCatalog"] = function(app)
     app.catalog = {
+        -- Cash to enter each level. Base level 24 has a separate final price.
+        trainingPrices = {
+            220, 3e5, 1e7, 3.6e8, 1.4e10, 4.4e11, 1.3e13, 4e14, 1.2e16, 3.6e17, 1e19,
+            3e20, 1e22, 3.00000000000001e23, 1.5e25, 4.5e26, 1.5e28, 4.5e29, 1.5e31, 4.5e32, 2.5e34, 1e36,
+        },
+        basePrices = {
+            220, 6e4, 1.1e6, 2e7, 3.8e8, 6.6e9, 1.3e11, 2.5e12, 4e13, 5.6e14, 8e15, 1.2e17,
+            1.5e18, 2e19, 4.5e20, 7.5e21, 1.50000000000001e23, 3e24, 6e25, 1.2e27, 2.4000000000000003e28, 4.8e29, 5e33, 1.5e35,
+        },
         trainingRates = {2, 8, 22, 65, 160, 450, 1200, 3200, 8500, 22500, 40000, 65000, 105000, 170000, 270000, 430000, 680000, 1100000, 1750000, 2800000, 4500000, 7500000},
         rarities = {
             "Common", "Uncommon", "Rare", "Epic", "Legendary",
@@ -235,6 +244,173 @@ modules["Data/UnitCatalog"] = function(app)
 end
 -- END MODULE Data/UnitCatalog
 
+-- MODULE Core/UnitAdvisor
+-- Read-only progression model. Observations belong to this window only.
+modules["Core/UnitAdvisor"] = function(app)
+    local player,data=app.player,app.catalog
+    local a={started=time(),checks={},checkedByStage={},total=0,checked=0,gained=0,net=0}
+    app.advisor=a
+    local names={}
+    for i,stage in ipairs(data.stages) do
+        a.checkedByStage[i]=0
+        for _,unit in ipairs(stage.units) do
+            names[unit[1]]=unit[1]
+            if unit[3] then names[unit[3]]=unit[1] end
+            a.total+=1
+        end
+    end
+    function a.check(entry)
+        local delta=a.checks[entry.name] and -1 or 1
+        a.checks[entry.name]=delta==1 or nil
+        a.checked+=delta
+        a.checkedByStage[entry.category]+=delta
+    end
+
+    local function read(key)
+        local raw=player:GetAttribute(key)
+        if raw~=nil then return raw end
+        local board=player:FindFirstChild("leaderstats")
+        local item=board and board:FindFirstChild(key)
+        if item and (item:IsA("NumberValue") or item:IsA("IntValue") or item:IsA("StringValue") or item:IsA("BoolValue")) then
+            return item.Value
+        end
+    end
+    local function numeric(raw)
+        if type(raw)=="string" then
+            if raw:find(",",1,true) then
+                local n=raw:gsub(",%d%d%d","")
+                if not n:match("^%d%d?%d?$") or raw:match(",%d%d%d%d") then return nil end
+            end
+            raw=tonumber((raw:gsub(",","")))
+        end
+        if type(raw)=="number" and raw>=0 and raw<math.huge then return raw end
+        return nil
+    end
+    local function integer(key,cap)
+        local raw=read(key)
+        if key=="TreadmillLevel" and type(raw)=="string" then raw=raw:gsub("^Level","") end
+        local n=numeric(raw)
+        if n and n%1==0 and (not cap or n<=cap) then return n end
+        return nil
+    end
+
+    -- Sample continuously across tab changes. Never project through a reset,
+    -- a missing reading, a suspended client or a long interval without progress.
+    local speed,cash={},{}
+    local function record(series,now,value,reset)
+        if reset or value==nil then table.clear(series) end
+        if value==nil then return nil end
+        local last=series[#series]
+        if not last or last.t<now then
+            table.insert(series,{t=now,n=value})
+        else
+            last.n=value
+        end
+        while #series>1 and series[1].t<now-60 do table.remove(series,1) end
+        local first=series[1]
+        if now-first.t<10 then return nil end
+        local rate=(value-first.n)*60/(now-first.t)
+        if math.abs(rate)<math.huge then return rate end
+        return nil
+    end
+    local lastGain,previous
+    function a.sample(now)
+        local s={
+            t=now,sp=numeric(read("Speed")),cash=numeric(read("Cash")),rb=integer("Rebirths"),
+            tl=integer("TreadmillLevel",#data.trainingRates),bl=integer("BaseUpgradeLevel",#data.basePrices),
+            level=integer("Level"),packs=integer("Packs"),combo=integer("TreadmillCombo"),
+            boosted=read("TreadmillBoosted")==true,training=read("TrainingOnTreadmill"),
+            complete=read("TutorialComplete"),tutorial=integer("TutorialStep",15),
+            owned=integer("MainUnitsUnlocked",a.total),claimed=integer("MainRewardsClaimed",a.total),
+            rewards=integer("MainRewardsReady",a.total),used=integer("ActiveBaseUnits",32),
+        }
+        local last=previous
+        local gap=not last or now-last.t>5 or now<last.t or s.rb~=last.rb
+        local restart=gap or not s.sp or not last.sp or s.sp<last.sp
+        if restart then
+            lastGain=nil
+        elseif s.sp>last.sp then
+            lastGain=now
+            a.gained+=s.sp-last.sp
+        end
+        if not gap and s.cash and last.cash then a.net+=s.cash-last.cash end
+        if s.sp then a.sawSpeed=true end
+        if s.cash then a.sawCash=true end
+        s.speedRate=record(speed,now,s.sp,restart)
+        s.cashRate=record(cash,now,s.cash,gap)
+        s.moving=lastGain and now-lastGain<10
+        s.rbTarget=s.rb and 2e6*6^s.rb
+        if s.rbTarget==math.huge then s.rbTarget=nil end
+        s.capacity=s.bl and (8+s.bl)
+        if s.capacity and s.used and s.used>s.capacity then s.used=nil end
+        s.trainCost=s.tl and data.trainingPrices[s.tl+1]
+        s.baseCost=s.bl and data.basePrices[s.bl+1]
+        if s.sp then
+            s.stage=0
+            for i,stage in ipairs(data.stages) do
+                if s.sp<stage.recommended then break end
+                s.stage=i
+            end
+        end
+        previous=s
+        return s
+    end
+    function a.eta(s,target)
+        if not s.sp or not target then return nil end
+        if s.sp>=target then return 0 end
+        if not s.moving or not s.speedRate or s.speedRate<=0 then return nil end
+        local seconds=(target-s.sp)*60/s.speedRate
+        return seconds<math.huge and math.ceil(seconds) or nil
+    end
+
+    -- Only mirror the game's visible prompt. No input events are sent to it.
+    local root,prompt,scanAt=nil,nil,0
+    function a.tapVisible(now)
+        if not root or root.Parent~=app.gui or not prompt or prompt.Parent~=root then
+            root,prompt=nil,nil
+            if now>=scanAt then
+                scanAt=now+2
+                for _,screen in ipairs(app.gui:GetChildren()) do
+                    if screen:IsA("ScreenGui") then
+                        local item=screen:FindFirstChild("TAPTreadmillBoost")
+                        if item and item:IsA("GuiObject") then root,prompt=screen,item break end
+                    end
+                end
+            end
+        end
+        local ring=prompt and prompt:FindFirstChild("TimerRing")
+        return root and root.Enabled and prompt.Visible and ring and ring:IsA("GuiObject") and ring.Visible or false
+    end
+
+    -- Optional owner-provided display data. Unknown and non-catalog units never enter the ranking.
+    function a.ranking()
+        local folder=player:FindFirstChild("BaseUnits")
+        local result={}
+        if folder and folder:IsA("Folder") then
+            for _,slot in ipairs(folder:GetChildren()) do
+                local name=names[slot:GetAttribute("UnitName") or slot.Name]
+                local income=numeric(slot:GetAttribute("IncomePerSecond"))
+                if name and income then table.insert(result,{name=name,income=income}) end
+            end
+        end
+        table.sort(result,function(x,y)
+            if x.income==y.income then return x.name<y.name end
+            return x.income>y.income
+        end)
+        return result
+    end
+    function a.suggest(s,goal)
+        if goal and not a.checks[goal.name] then return goal.category end
+        if not s.stage then return nil end
+        for i=s.stage,1,-1 do
+            if a.checkedByStage[i]<#data.stages[i].units then return i end
+        end
+        if s.stage<#data.stages then return s.stage+1 end
+        return nil
+    end
+end
+-- END MODULE Core/UnitAdvisor
+
 -- MODULE GUI/UnitPanel
 -- UI primitives and window lifecycle for the unit tracker.
 modules["GUI/UnitPanel"] = function(app)
@@ -312,14 +488,16 @@ modules["GUI/UnitPanel"] = function(app)
     end
     hippo(header,14,11)
     label(header,"Brand","MOODENG",px(66,10),dim(1,-68,0,27),20,c.white,true)
-    label(header,"Subtitle","UNIT TRACKER",px(67,34),dim(1,-69,0,20),11,c.lilac,true)
+    label(header,"Subtitle","V7   ·   ติดตามเท่านั้น",px(67,34),dim(1,-69,0,20),11,c.lilac,true)
     local mini
     local function toggle()
-        panel.Visible = not panel.Visible
-        mini.Visible = not panel.Visible
+        mini.Visible = panel.Visible
+        panel.Visible = not mini.Visible
     end
-    mini = button(safe,"Reopen","",px(10,10),px(52,52),c.raised,c.white,toggle)
-    hippo(mini,5,4)
+    mini = button(safe,"Reopen","",px(10,10),px(238,60),c.raised,c.white,toggle)
+    hippo(mini,6,8)
+    local miniSpeed=label(mini,"MiniSpeed","",px(56,6),dim(1,-63,0,24),15,c.white,true)
+    local miniHint=label(mini,"MiniHint","",px(56,30),dim(1,-63,0,23),13,c.mint,true)
     mini.Visible = false
     button(panel,"Minimize","−",dim(1,-98,0,13),px(38,38),c.raised,c.dim,toggle).TextSize=22
     button(panel,"Close","×",dim(1,-53,0,13),px(38,38),c.raised,c.pink,function()
@@ -334,11 +512,13 @@ modules["GUI/UnitPanel"] = function(app)
     local tabs = frame(panel,"Tabs",px(14,65),dim(1,-28,0,44),c.raised,13)
     local pages, nav = {}, {}
     local view = {c=c, new=new, frame=frame, label=label, button=button, round=round,
-        gradient=gradient, listen=listen, pages=pages, panel=panel, screen=screen, safe=safe}
+        gradient=gradient, listen=listen, pages=pages, panel=panel, screen=screen, safe=safe,
+        miniSpeed=miniSpeed,miniHint=miniHint}
     app.view = view
     local suffixes={"","K","M","B","T","Qa","Qi"}
     function view.compact(n)
         if not n then return "—" end
+        if n<0 then return "−"..view.compact(-n) end
         if n>=1e21 then return ("%.2e"):format(n) end
         local i=1
         while n>=1000 and i<#suffixes do n/=1000 i+=1 end
@@ -353,8 +533,9 @@ modules["GUI/UnitPanel"] = function(app)
         view.selected = index
         if view.onChange then view.onChange(index) end
     end
-    for i,title in ipairs({"ภาพรวม","การฝึก","ด่าน","ยูนิต"}) do
-        nav[i] = button(tabs,"Tab"..i,title,dim((i-1)/4,3,0,3),dim(0.25,-6,1,-6),c.lilac,c.ink,function()
+    local titles={"สรุป","ฝึก","ด่าน","ยูนิต","สถิติ"}
+    for i,title in ipairs(titles) do
+        nav[i] = button(tabs,"Tab"..i,title,dim((i-1)/#titles,2,0,3),dim(1/#titles,-4,1,-6),c.lilac,c.ink,function()
             view.open(i)
         end)
         pages[i] = new("ScrollingFrame",panel,"Page"..i,{
@@ -376,6 +557,7 @@ modules["GUI/UnitPanel"] = function(app)
         drag=nil
         local w,h=math.min(640,s.X-16),math.min(570,s.Y-16)
         panel.Size=px(math.max(1,w),math.max(1,h))
+        mini.Size=px(math.clamp(s.X-20,1,238),60)
         place(math.floor((s.X-w)/2),math.floor((s.Y-h)/2))
         if view.onResize then view.onResize(w,h) end
     end
@@ -401,7 +583,7 @@ end
 -- MODULE GUI/UnitDirectory
 -- The index is a reference list. It does not infer collection ownership from the map.
 modules["GUI/UnitDirectory"] = function(app)
-    local v, data = app.view, app.catalog
+    local v, data, advisor = app.view, app.catalog, app.advisor
     local c, label, frame, button = v.c, v.label, v.frame, v.button
     local px, dim = UDim2.fromOffset, UDim2.new
     local right, center = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
@@ -420,7 +602,7 @@ modules["GUI/UnitDirectory"] = function(app)
                 search=string.lower(table.concat(keywords," "))})
         end
     end
-    local selectedGroup, selectedRank, menu
+    local selectedGroup, selectedRank, menu, unchecked
     local filtered = {}
     local filter = frame(v.panel,"Filters",px(14,120),dim(1,-28,0,128))
     filter.Visible=false
@@ -432,8 +614,8 @@ modules["GUI/UnitDirectory"] = function(app)
     }),11)
     v.new("UIPadding",search,"Inset",{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,8)})
     local redraw
-    local function reset(index)
-        selectedGroup,selectedRank,menu=index,nil,nil
+    local function reset(index,missing)
+        selectedGroup,selectedRank,menu,unchecked=index,nil,nil,missing
         search.Text=""
         redraw()
     end
@@ -446,12 +628,18 @@ modules["GUI/UnitDirectory"] = function(app)
     end
     local groupButton = selector("Group",0,0)
     local rankButton = selector("Rarity",0.5,4)
-    local summary=label(filter,"Count","",px(3,91),dim(1,-6,0,30),13,c.dim,false)
+    local summary=label(filter,"Count","",px(3,92),dim(1,-103,0,30),13,c.dim,false)
+    local pending=button(filter,"Unchecked","",dim(1,-96,0,91),px(96,32),c.track,c.dim,function()
+        unchecked=not unchecked
+        menu=nil
+        redraw()
+    end)
+    pending.TextSize=13
     -- A separate page keeps long names readable without moving the filtered list.
     local details=v.new("ScrollingFrame",v.panel,"UnitDetails",{
         Position=px(14,121),Size=dim(1,-24,1,-135),BackgroundTransparency=1,
         BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=c.edge,
-        ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=px(0,345),
+        ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=px(0,409),
         ClipsDescendants=true,Visible=false,
     })
     button(details,"BackToList","‹  กลับไปรายการ",px(0,0),px(145,40),c.raised,c.dim,function() v.open(4) end)
@@ -464,6 +652,16 @@ modules["GUI/UnitDirectory"] = function(app)
     local source=label(card,"SourceGroup","",px(17,161),dim(1,-34,0,55),15,c.lilac,true)
     source.TextWrapped=true
     local current
+    local mark
+    local function markText()
+        mark.Text=advisor.checks[current.name] and "✓   มีแล้ว   ·   แตะเพื่อเอาออก" or "ติ๊กว่ามีแล้ว"
+    end
+    mark=button(details,"CheckUnit","",px(0,341),dim(1,-5,0,42),c.raised,c.mint,function()
+        advisor.check(current)
+        markText()
+        redraw()
+    end)
+    label(details,"CheckNote","บันทึกเองเฉพาะรอบนี้",px(0,384),dim(1,-5,0,24),13,c.dim,false,center)
     local pin=button(details,"PinGoal","",px(0,286),dim(1,-5,0,47),c.lilac,c.ink,function()
         if v.goal==current then v.goal=nil else v.goal=current end
         v.pages[1].CanvasPosition=Vector2.zero
@@ -472,6 +670,7 @@ modules["GUI/UnitDirectory"] = function(app)
     function v.showUnit(entry)
         v.open(4)
         current=entry
+        markText()
         search:ReleaseFocus()
         filter.Visible,list.Visible=false,false
         details.Visible=true
@@ -516,7 +715,7 @@ modules["GUI/UnitDirectory"] = function(app)
             if row.box.Visible then
                 local color=rarityColor[entry.rarity] or c.lilac
                 row.box.Position=px(0,inset+(index-1)*step)
-                row.initial.Text=menu and "›" or string.upper(entry.name:sub(1,1))
+                row.initial.Text=menu and "›" or (advisor.checks[entry.name] and "✓" or string.upper(entry.name:sub(1,1)))
                 row.initial.TextColor3=color
                 row.title.Text=entry.name
                 row.rank.TextColor3=color
@@ -537,6 +736,8 @@ modules["GUI/UnitDirectory"] = function(app)
     list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
     redraw=function()
         table.clear(filtered)
+        pending.Text=unchecked and "✓ ยังไม่ติ๊ก" or "ยังไม่ติ๊ก"
+        pending.TextColor3=unchecked and c.mint or c.dim
         groupButton.Text=menu=="Group" and "กลับ" or ((selectedGroup and data.stages[selectedGroup].label or "ทุกด่าน").."  ▾")
         rankButton.Text=menu=="Rarity" and "กลับ" or ((selectedRank or "ทุกระดับ").."  ▾")
         groupButton.TextColor3=(selectedGroup or menu=="Group") and c.lilac or c.dim
@@ -555,11 +756,12 @@ modules["GUI/UnitDirectory"] = function(app)
             for _,unit in ipairs(units) do
                 if (not selectedGroup or selectedGroup==unit.category)
                     and (not selectedRank or selectedRank==unit.rarity)
+                    and (not unchecked or not advisor.checks[unit.name])
                     and string.find(unit.search,q,1,true) then
                     table.insert(filtered,unit)
                 end
             end
-            summary.Text=("พบ %d จาก %d ชื่อ   ·   เฉพาะด่านปกติ"):format(#filtered,#units)
+            summary.Text=("พบ %d จาก %d  ·  ติ๊ก %d"):format(#filtered,#units,advisor.checked)
         end
         empty.Visible=#filtered==0
         list.CanvasPosition=Vector2.zero
@@ -589,32 +791,64 @@ modules["GUI/UnitDirectory"] = function(app)
     end
     v.onResize(v.panel.Size.X.Offset,v.panel.Size.Y.Offset)
 
-    label(stages,"Guide","แตะด่านเพื่อดูยูนิต   ·   Speed เป็นค่าแนะนำ",px(2,0),dim(1,-6,0,30),14,c.dim,false)
+    function v.showStage(index,missing)
+        v.open(4)
+        reset(index,missing)
+    end
+    local recommended
+    local pick=button(stages,"StagePick","",px(0,0),dim(1,-5,0,81),c.track,c.white,function()
+        if recommended then v.showStage(recommended,true) end
+    end)
+    local pickName=label(pick,"RecommendedStage","",px(13,4),dim(1,-24,0,28),15,c.mint,true)
+    local pickNote=label(pick,"StageGap","",px(13,30),dim(1,-23,0,47),14,c.white,false)
+    pickNote.TextWrapped=true
+    label(stages,"Guide","แตะด่านเพื่อดูยูนิต   ·   Speed เป็นค่าแนะนำ",px(2,84),dim(1,-6,0,30),14,c.dim,false)
+    local badges={}
     for index,stage in ipairs(data.stages) do
-        local row=button(stages,"Stage"..index,"",px(0,38+60*(index-1)),dim(1,-5,0,54),c.raised,c.white,function()
-            v.open(4)
-            reset(index)
+        local row=button(stages,"Stage"..index,"",px(0,119+60*(index-1)),dim(1,-5,0,54),c.raised,c.white,function()
+            v.showStage(index)
         end)
         local chip=frame(row,"Badge",px(10,9),px(36,36),c.track,10)
         label(chip,"Number",("%02d"):format(index),px(0,0),dim(1,0,1,0),15,c.lilac,true,center)
         label(row,"StageName",stage.name,px(57,4),dim(1,-68,0,25),15,c.white,true)
-        label(row,"Units",#stage.units.." ยูนิต",px(57,27),px(79,20),13,c.dim,false)
+        local amount=label(row,"Units","",px(57,27),px(79,20),13,c.dim,false)
+        badges[index]={chip=chip,amount=amount}
         label(row,"Suggested","Speed "..v.compact(stage.recommended).."  ›",px(130,25),dim(1,-143,0,24),13,c.mint,true,right)
     end
-    stages.CanvasSize=px(0,38+60*#data.stages)
+    stages.CanvasSize=px(0,119+60*#data.stages)
+    function v.updateStages(s)
+        recommended=advisor.suggest(s,v.goal)
+        local chosen=data.stages[recommended]
+        pickName.Text=chosen and (chosen.label.."   ·   "..chosen.name.."  ›") or "ด่านแนะนำ"
+        if not chosen then
+            pickNote.Text=advisor.checked==advisor.total and "ติ๊กครบทุกด่านแล้ว" or "รอ Speed หรือปักหมุดเป้าหมายในสมุดยูนิต"
+        else
+            local delta=s.sp and chosen.recommended-s.sp
+            local count=#chosen.units-advisor.checkedByStage[recommended]
+            local hint=not delta and "รอ Speed" or (delta<=0 and "ถึงค่าแนะนำ" or "ขาด "..v.compact(delta).." Speed")
+            pickNote.Text=hint.."   ·   ยังไม่ติ๊ก "..count.." ชื่อ"
+        end
+        pick.AutoButtonColor=chosen~=nil
+        for i,row in ipairs(badges) do
+            local stage=data.stages[i]
+            row.amount.Text=("ติ๊ก %d/%d"):format(advisor.checkedByStage[i],#stage.units)
+            row.chip.BackgroundColor3=(i==recommended and c.edge) or c.track
+            row.amount.TextColor3=(s.stage and i<=s.stage) and c.mint or c.dim
+        end
+    end
 end
 -- END MODULE GUI/UnitDirectory
 
 -- MODULE GUI/UnitProgress
 -- Local readout only. Unknown values stay unknown, including on reload and respawn.
 modules["GUI/UnitProgress"] = function(app)
-    local v,player,data=app.view,app.player,app.catalog
+    local v,data=app.view,app.catalog
     local c,frame,label,fmt=v.c,v.frame,v.label,v.compact
     local px,dim=UDim2.fromOffset,UDim2.new
     local right=Enum.TextXAlignment.Right
     local home,training=v.pages[1],v.pages[2]
-    local mainCount=0
-    for _,stage in ipairs(data.stages) do mainCount+=#stage.units end
+    local a,report=app.advisor,v.pages[5]
+    local mainCount=a.total
 
     local function meter(parent,y,color)
         local track=frame(parent,"Track",px(15,y),dim(1,-30,0,6),c.track,3)
@@ -658,111 +892,248 @@ modules["GUI/UnitProgress"] = function(app)
         return value,chip,subtitle,bar
     end
     local speed,rebirth,goal,progress=banner(home,"SpeedBanner","SPEED",Color3.fromRGB(78,54,144),Color3.fromRGB(139,70,125))
-    local strip=frame(home,"Stats",px(0,145),dim(1,-5,0,69),c.raised,14)
+    local strip=frame(home,"Pace",px(0,145),dim(1,-5,0,69),c.raised,14)
     local function stat(i,name,title)
         local cell=frame(strip,name,dim(i/3,0,0,0),dim(1/3,0,1,0))
         if i>0 then frame(cell,"Divider",px(0,13),dim(0,1,1,-26),c.edge) end
         label(cell,"Title",title,px(0,7),dim(1,0,0,21),13,c.dim,false,Enum.TextXAlignment.Center)
         return label(cell,"Value","—",px(2,27),dim(1,-4,0,30),17,c.white,true,Enum.TextXAlignment.Center)
     end
+    local pm=stat(0,"SpeedPerMin","Speed / นาที")
+    local eta=stat(1,"RebirthETA","อีกประมาณ")
+    local income=stat(2,"CashPerMin","เงินสุทธิ / นาที")
+    pm.TextColor3,eta.TextColor3,income.TextColor3=c.mint,c.lilac,c.gold
+    local dest=2
+    local action=v.button(home,"Advisor","",px(0,225),dim(1,-5,0,103),c.track,c.white,function()
+        v.pages[dest].CanvasPosition=Vector2.zero
+        v.open(dest)
+    end)
+    local phase=label(action,"Phase","",px(14,8),dim(1,-25,0,24),14,c.mint,true)
+    local advice=label(action,"Advice","",px(14,32),dim(1,-47,0,62),15,c.white,true)
+    advice.TextWrapped=true
+    label(action,"Go","›",dim(1,-26,0,0),px(24,103),25,c.lilac,true)
+    strip=frame(home,"Stats",px(0,339),dim(1,-5,0,69),c.raised,14)
     local level=stat(0,"Level","เลเวลผู้เล่น")
     local cash=stat(1,"Cash","เงินสด")
     local packs=stat(2,"Packs","แพ็ก")
-    local treadmill=metric(home,"Treadmill","ลู่วิ่ง",0,225,c.lilac)
-    local base=metric(home,"Base","ระดับฐาน",0.5,225,c.pink)
-    local target=v.button(home,"GoalCard","",px(0,318),dim(1,-5,0,83),c.raised,c.white,function()
+    local treadmill=metric(home,"Treadmill","ลู่วิ่ง",0,419,c.lilac)
+    local base=metric(home,"Base","ระดับฐาน",0.5,419,c.pink)
+    local target=v.button(home,"GoalCard","",px(0,512),dim(1,-5,0,83),c.raised,c.white,function()
         if v.goal then v.showUnit(v.goal) else v.open(4) end
     end)
     local targetTitle=label(target,"TargetTitle","",px(14,7),dim(1,-42,0,25),13,c.mint,true)
     local targetName=label(target,"TargetName","",px(14,30),dim(1,-42,0,47),16,c.white,true)
     targetName.TextWrapped=true
     label(target,"Go","›",dim(1,-26,0,0),px(24,83),25,c.lilac,true)
-    local totals=frame(home,"MainTotals",px(0,411),dim(1,0,0,83))
+    local totals=frame(home,"MainTotals",px(0,605),dim(1,0,0,83))
     local unlocked=metric(totals,"Unlocked","ยูนิตด่านหลัก",0,0,c.mint)
     local claimed=metric(totals,"Claimed","รับรางวัลแล้ว",0.5,0,c.gold)
-    local status=label(home,"Source","",px(3,406),dim(1,-10,0,28),13,c.dim,false)
+    local status=label(home,"Source","",px(3,601),dim(1,-10,0,28),13,c.dim,false)
     home.CanvasSize=px(0,435)
 
     local combo,state,tap,comboBar=banner(training,"ComboBanner","TAP  /  COMBO",Color3.fromRGB(30,91,105),Color3.fromRGB(64,68,139))
-    local rate=fact(training,"Rate",145,"ค่าฝึกพื้นฐาน / วินาที")
-    local capacity=fact(training,"Capacity",195,"ช่องฐานตามระดับ")
-    local step=fact(training,"Tutorial",245,"บทสอน")
-    local boost=fact(training,"CashMultiplier",295,"โบนัสเงิน Rebirth")
-    label(training,"Tiers","คอมโบลู่วิ่ง",px(2,350),dim(1,-5,0,26),15,c.white,true)
+    local prompt=fact(training,"TapStatus",145,"จังหวะ TAP ในเกม")
+    local rate=fact(training,"Rate",345,"ค่าฝึกพื้นฐาน / วินาที")
+    local capacity=fact(training,"Capacity",395,"ช่องฐานตามระดับ")
+    local step=fact(training,"Tutorial",445,"บทสอน")
+    local boost=fact(training,"CashMultiplier",495,"โบนัสเงิน Rebirth")
+    label(training,"Tiers","คอมโบลู่วิ่ง",px(2,197),dim(1,-5,0,26),15,c.white,true)
     local hits={1,5,10,20}
     local tiers={}
     for i,n in ipairs(hits) do
-        local box=frame(training,"Tier"..i,dim((i-1)/4,0,0,381),dim(0.25,-5,0,64),c.raised,11)
+        local box=frame(training,"Tier"..i,dim((i-1)/4,0,0,227),dim(0.25,-5,0,64),c.raised,11)
         label(box,"Hits",n.." ครั้ง",px(0,5),dim(1,0,0,22),13,c.dim,false,Enum.TextXAlignment.Center)
         tiers[i]=label(box,"Multiplier","×"..(i+1),px(0,25),dim(1,0,0,30),19,c.lilac,true,Enum.TextXAlignment.Center)
     end
-    local note=label(training,"Note","โบนัสเพิ่ม Speed ที่สะสมบนลู่ • ปุ่ม TAP! อยู่ในหน้าฝึกของเกม",px(3,451),dim(1,-11,0,53),14,c.dim,false)
+    local note=label(training,"Note","โบนัสเพิ่ม Speed ที่สะสมบนลู่ • ปุ่ม TAP! อยู่ในหน้าฝึกของเกม",px(3,293),dim(1,-11,0,53),14,c.dim,false)
     note.TextWrapped=true
-    training.CanvasSize=px(0,510)
+    training.CanvasSize=px(0,548)
 
-    local function read(key)
-        local raw=player:GetAttribute(key)
-        if raw~=nil then return raw end
-        local board=player:FindFirstChild("leaderstats")
-        local item=board and board:FindFirstChild(key)
-        if item and (item:IsA("NumberValue") or item:IsA("IntValue") or item:IsA("StringValue") or item:IsA("BoolValue")) then
-            return item.Value
-        end
-        return nil
+    local function heading(name,y,text)
+        return label(report,name,text,px(3,y),dim(1,-10,0,34),16,c.lilac,true)
     end
-    local function number(key)
-        local raw=read(key)
-        if type(raw)=="string" then
-            if key=="TreadmillLevel" then raw=raw:gsub("^Level","") end
-            raw=tonumber((raw:gsub(",","")))
-        end
-        if type(raw)=="number" and raw>=0 and raw<math.huge then return raw end
-        return nil
+    local function info(name,y,h,accent)
+        local card=frame(report,name,px(0,y),dim(1,-5,0,h),c.raised,12)
+        local top=label(card,"Heading","",px(13,5),dim(1,-26,0,26),15,accent,true)
+        local line=label(card,"Description","",px(13,30),dim(1,-26,1,-35),14,c.white,false)
+        line.TextWrapped=true
+        return top,line
     end
-    local function render()
-        if not v.panel.Visible then return end
-        local sp,rb=number("Speed"),number("Rebirths")
-        local tl,bl=number("TreadmillLevel"),number("BaseUpgradeLevel")
-        local nextGoal=rb and 2e6*6^rb
+    local session=heading("Session",0,"")
+    local speedTotal=fact(report,"SpeedGained",38,"Speed ที่เพิ่ม")
+    local cashTotal=fact(report,"CashNet",88,"เงินเปลี่ยนสุทธิ")
+    local cashHour=fact(report,"CashHour",138,"เงินสุทธิ / ชม.")
+    local rewards=fact(report,"Rewards",188,"รางวัลด่านพร้อมรับ")
+    local upgradeTitle=heading("Upgrade",242,"อัปเกรดด้วย Cash")
+    local trainTitle,trainNote=info("TrainChoice",279,89,c.mint)
+    local baseTitle,baseNote=info("BaseChoice",377,89,c.pink)
+    local occupied=fact(report,"Occupied",475,"ช่องที่ใช้งาน")
+    heading("Top",528,"รายได้ยูนิตในฐาน / วินาที")
+    local top={}
+    for i=1,3 do
+        top[i]=label(report,"Rank"..i,"",px(4,565+(i-1)*45),dim(1,-10,0,44),14,c.white,true)
+        top[i].TextWrapped=true
+    end
+    local eco=false
+    local power
+    power=v.button(report,"LowPower","ประหยัดพลังงาน  ·  ปิด",px(0,710),dim(1,-5,0,44),c.track,c.lilac,function()
+        eco=not eco
+        power.Text="ประหยัดพลังงาน  ·  "..(eco and "เปิด" or "ปิด")
+        power.TextColor3=eco and c.mint or c.lilac
+    end)
+    local explainer=label(report,"Window","อัตราใช้ข้อมูลล่าสุด 10–60 วินาที รวมเวลาหยุดพัก เงินสุทธิหักยอดที่ใช้ไปแล้ว",px(3,759),dim(1,-10,0,79),13,c.dim,false)
+    explainer.TextWrapped=true
+    report.CanvasSize=px(0,845)
+
+    local function duration(n)
+        if not n then return "—" end
+        if n==0 then return "ถึงเป้า" end
+        if n<60 then return n.." วิ" end
+        if n<3600 then return math.floor(n/60).."น "..(n%60).."วิ" end
+        if n<86400 then return math.floor(n/3600).."ชม "..math.floor(n%3600/60).."น" end
+        if n>=86400*1000 then return ">999 วัน" end
+        return math.floor(n/86400).." วัน"
+    end
+    local function signed(n)
+        if n and n>0 then return "+"..fmt(n) end
+        return fmt(n)
+    end
+    local function readyText(s,cost)
+        if not s.cash then return "รอข้อมูลเงิน" end
+        if s.cash>=cost then return "เงินพอแล้ว" end
+        return "ขาด "..fmt(cost-s.cash)
+    end
+    local function canBuy(s,cost)
+        return s.cash and cost and s.cash>=cost
+    end
+    local function phaseName(s)
+        if s.owned==mainCount or a.checked==mainCount then return "5/5  สะสมครบ" end
+        if s.complete==false or s.tl==0 or (s.complete~=true and s.tutorial and s.tutorial<15) then
+            return "1/5  เริ่มต้น"
+        end
+        if s.stage and s.stage>=#data.stages-2 then return "4/5  ด่านท้าย" end
+        if s.rb and (s.rb>0 or (s.sp and s.rbTarget and s.sp>=s.rbTarget)) then return "3/5  Rebirth" end
+        if s.sp or s.tl then return "2/5  พัฒนา" end
+        return "ติดตาม"
+    end
+    local function guidance(s,showTap)
+        if showTap then return "ฝึกบนลู่","ปุ่ม TAP เปิดอยู่ในเกม แตะที่ปุ่มของเกมเพื่อรักษาคอมโบ",2 end
+        if s.complete==false or (s.complete~=true and s.tutorial and s.tutorial<15) then
+            return "เริ่มต้น","ทำตามบทสอนในเกม"..(s.tutorial and " ขั้น "..s.tutorial.." / 15" or "").." ก่อนเลือกด่าน",2
+        end
+        if s.tl==0 then
+            return "เริ่มต้น","ปลดล็อกลู่วิ่ง  "..fmt(s.trainCost).." Cash   ·   "..readyText(s,s.trainCost),5
+        end
+        if s.sp and s.rbTarget and s.sp>=s.rbTarget then
+            return "Rebirth","Speed ถึงเป้าแล้ว ตรวจของที่จะรีเซ็ตในเกมก่อนยืนยัน",2
+        end
+        if s.rewards and s.rewards>0 then
+            return "รางวัลด่าน","มีรางวัลพร้อมรับ "..s.rewards.." รายการ ตรวจในสมุดของเกม",5
+        end
+        if s.used and s.used==s.capacity and canBuy(s,s.baseCost) then
+            return "ขยายฐาน","ช่องเต็มแล้ว เพิ่มอีก 1 ช่องได้ด้วย "..fmt(s.baseCost).." Cash",5
+        end
+        if canBuy(s,s.trainCost) then
+            return "พัฒนาลู่","อัปลู่เป็นระดับ "..(s.tl+1).." ได้ ค่าฝึกพื้นฐานเพิ่มเป็น "..fmt(data.trainingRates[s.tl+1]).." / วิ",5
+        end
+        if s.owned==mainCount or a.checked==mainCount then
+            return "ตรวจความครบ","ตรวจรางวัลด่านและระดับฐานที่เหลือในหน้าสถิติ",5
+        end
+        local targetIndex=a.suggest(s,v.goal)
+        local targetStage=data.stages[targetIndex]
+        if not s.sp then
+            return "รอข้อมูล Speed","เลือกยูนิตในด่านปกติแล้วปักหมุดเพื่อดูเป้า Speed",4
+        end
+        if targetStage and s.sp<targetStage.recommended then
+            local delta=targetStage.recommended-s.sp
+            return "ฝึกต่อ","อีก "..fmt(delta).." Speed ถึงค่าแนะนำของ "..targetStage.label,2
+        end
+        if s.training and s.rbTarget then
+            return "ฝึกเพื่อ Rebirth","อีก "..fmt(s.rbTarget-s.sp).." Speed ถึงเป้า ดูคอมโบและตัวคูณครั้งถัดไป",2
+        end
+        if targetStage then
+            local late=targetIndex>=#data.stages-2
+            return late and "ด่านท้าย" or "เลือกด่าน",targetStage.label.."   ·   "..targetStage.name.." ถึงค่าแนะนำแล้ว ดูยูนิตที่ยังไม่ติ๊ก",3
+        end
+        return "สะสมยูนิต","เลือกเป้าหมายถัดไปจากสมุดยูนิต",4
+    end
+    local function renderReport(s)
+        local elapsed=math.floor(s.t-a.started)
+        session.Text=("สถิติรอบนี้   ·   %02d:%02d:%02d"):format(math.floor(elapsed/3600),math.floor(elapsed/60)%60,elapsed%60)
+        speedTotal.Text=signed(a.sawSpeed and a.gained)
+        cashTotal.Text=signed(a.sawCash and a.net)
+        cashHour.Text=signed(s.cashRate and s.cashRate*60)
+        rewards.Text=fmt(s.rewards)
+        rewards.TextColor3=(s.rewards and s.rewards>0) and c.mint or c.white
+        upgradeTitle.Text="อัปเกรดด้วย Cash  ·  มี "..fmt(s.cash)
+        if s.trainCost then
+            trainTitle.Text="ลู่วิ่ง "..(s.tl+1).."   ·   "..fmt(s.trainCost).." Cash"
+            local gain=data.trainingRates[s.tl+1]-(data.trainingRates[s.tl] or 0)
+            trainNote.Text="ค่าฝึก +"..fmt(gain).." Speed / วิ   ·   "..readyText(s,s.trainCost)
+        else
+            trainTitle.Text="ลู่วิ่ง"
+            trainNote.Text=s.tl and "ถึงระดับสูงสุดแล้ว" or "รอข้อมูลระดับลู่"
+        end
+        if s.baseCost then
+            baseTitle.Text="ฐาน "..(s.bl+1).."   ·   "..fmt(s.baseCost).." Cash"
+            baseNote.Text="เพิ่ม 1 ช่อง รวม "..(s.capacity+1).." ช่อง   ·   "..readyText(s,s.baseCost)
+        else
+            baseTitle.Text="ฐาน"
+            baseNote.Text=s.bl and "ถึงระดับสูงสุดแล้ว" or "รอข้อมูลระดับฐาน"
+        end
+        occupied.Text=fmt(s.used).." / "..fmt(s.capacity)
+        local ranks=a.ranking()
+        for i,line in ipairs(top) do
+            local entry=ranks[i]
+            line.Text=entry and (i..".   "..entry.name.."   ·   "..fmt(entry.income)) or
+                (i==1 and "ยังไม่มีข้อมูลรายได้แยกรายตัวจากเกม" or "")
+        end
+    end
+    local function renderHome(s,showTap)
         local unit=v.goal
         local stage=unit and data.stages[unit.category]
-        speed.Text=fmt(sp)
-        rebirth.Text="Rebirth  "..fmt(rb)
-        if nextGoal and nextGoal<math.huge then
-            if sp and sp>=nextGoal then
+        local nextGoal=s.rbTarget or (stage and stage.recommended)
+        speed.Text=fmt(s.sp)
+        rebirth.Text="Rebirth  "..fmt(s.rb)
+        if s.rbTarget then
+            if s.sp and s.sp>=nextGoal then
                 goal.Text="ถึงเป้า Speed สำหรับ Rebirth แล้ว"
             else
-                goal.Text="เป้า Rebirth   "..fmt(nextGoal)..(sp and "    ·    ขาด "..fmt(nextGoal-sp) or "")
+                goal.Text="เป้า Rebirth  "..fmt(nextGoal)..(s.sp and "   ·   ขาด "..fmt(nextGoal-s.sp) or "")
             end
         elseif stage then
-            nextGoal=stage.recommended
             goal.Text="Speed แนะนำ  "..stage.label.."   ·   "..fmt(nextGoal)
         else
             goal.Text="รอข้อมูล Rebirth จากเกม"
         end
-        progress(sp,nextGoal)
-        level.Text=fmt(number("Level"))
-        cash.Text=fmt(number("Cash"))
-        packs.Text=fmt(number("Packs"))
-        treadmill(tl,#data.trainingRates)
-        base(bl,24)
-        targetTitle.Text=unit and "เป้าหมาย   ·   "..stage.label.."   /   "..unit.rarity or "สมุดยูนิต   ·   "..mainCount.." ชื่อในด่านหลัก"
+        progress(s.sp,nextGoal)
+        pm.Text=signed(s.speedRate)
+        income.Text=signed(s.cashRate)
+        income.TextColor3=(s.cashRate and s.cashRate<0) and c.pink or c.gold
+        eta.Text=duration(a.eta(s,nextGoal))
+        local title,detail,page=guidance(s,showTap)
+        phase.Text=phaseName(s).."   ·   "..title
+        advice.Text=detail
+        dest=page
+        level.Text=fmt(s.level)
+        cash.Text=fmt(s.cash)
+        packs.Text=fmt(s.packs)
+        treadmill(s.tl,#data.trainingRates)
+        base(s.bl,#data.basePrices)
+        targetTitle.Text=unit and "เป้าหมาย   ·   "..stage.label.."   /   "..unit.rarity or "สมุดยูนิต   ·   ติ๊กเอง "..a.checked.." / "..mainCount
         targetName.Text=unit and unit.name or "เลือกยูนิตเพื่อปักหมุดที่นี่"
-        local owned,rewards=number("MainUnitsUnlocked"),number("MainRewardsClaimed")
-        totals.Visible=owned~=nil or rewards~=nil
-        unlocked(owned,mainCount)
-        claimed(rewards,mainCount)
-        status.Position=px(3,totals.Visible and 499 or 406)
-        home.CanvasSize=px(0,totals.Visible and 528 or 435)
-        status.Text="—  =  ยังไม่มีค่าจากเกม     ·     เลเวลสูงสุด 5,000"
-
-        local trainingState=read("TrainingOnTreadmill")
-        local count=number("TreadmillCombo")
-        local active=trainingState~=nil and trainingState~=false
-        local boosted=read("TreadmillBoosted")==true
-        state.Text=if active then (boosted and "บูสต์ทำงาน" or "กำลังฝึก") else "ลู่วิ่ง"
+        totals.Visible=s.owned~=nil or s.claimed~=nil
+        unlocked(s.owned,mainCount)
+        claimed(s.claimed,mainCount)
+        status.Position=px(3,totals.Visible and 693 or 601)
+        home.CanvasSize=px(0,totals.Visible and 723 or 631)
+        status.Text="—  =  รอข้อมูล     ·     เลเวลสูงสุด 5,000"
+    end
+    local function renderTraining(s,showTap)
+        local count=s.combo
+        state.Text=if s.training then (s.boosted and "บูสต์ทำงาน" or "กำลังฝึก") else "ลู่วิ่ง"
         combo.Text=count and fmt(count).." ครั้ง" or "—"
-        local nextHit, mult, nextMult=20,1,1
+        local nextHit,mult,nextMult=20,1,1
         for i,n in ipairs(hits) do
             local met=count and count>=n
             tiers[i].TextColor3=met and c.mint or c.dim
@@ -776,24 +1147,61 @@ modules["GUI/UnitProgress"] = function(app)
             tap.Text="รอค่าคอมโบจากเกม"
         end
         comboBar(count,nextHit)
-        rate.Text=tl==0 and "ยังล็อกอยู่" or fmt(data.trainingRates[tl])
-        capacity.Text=fmt(bl and (8+math.min(bl,24)))
-        step.Text=read("TutorialComplete")==true and "จบแล้ว" or fmt(number("TutorialStep")).." / 15"
-        boost.Text=rb and "×"..fmt(1+rb*0.5) or "—"
+        prompt.Text=showTap and "แตะในเกมเลย" or (s.training and "รอปุ่มในเกม" or "—")
+        prompt.TextColor3=showTap and c.mint or c.dim
+        rate.Text=s.tl==0 and "ยังล็อกอยู่" or fmt(data.trainingRates[s.tl])
+        capacity.Text=fmt(s.capacity)
+        step.Text=s.complete==true and "จบแล้ว" or fmt(s.tutorial).." / 15"
+        boost.Text=s.rb and "×"..fmt(1+s.rb*0.5) or "—"
+    end
+    local latest=a.sample(time())
+    local showTap=a.tapVisible(latest.t)
+    local function render()
+        if not v.panel.Visible then
+            v.miniSpeed.Text="Speed   "..fmt(latest.sp)
+            local seconds=a.eta(latest,latest.rbTarget)
+            if showTap then
+                v.miniHint.Text="TAP!   ·   แตะในเกม"
+            elseif latest.training and latest.combo then
+                v.miniHint.Text="คอมโบ "..latest.combo.."   ·   "..signed(latest.speedRate).." / น."
+            elseif seconds then
+                v.miniHint.Text="Rebirth   ·   "..duration(seconds)
+            else
+                v.miniHint.Text="ติดตาม   ·   แตะเพื่อเปิด"
+            end
+        elseif v.selected==1 then
+            renderHome(latest,showTap)
+        elseif v.selected==2 then
+            renderTraining(latest,showTap)
+        elseif v.selected==3 then
+            v.updateStages(latest)
+        elseif v.selected==5 then
+            renderReport(latest)
+        end
     end
     v.panel:GetPropertyChangedSignal("Visible"):Connect(render)
-    local elapsed=0
+    local elapsed,tapElapsed=0,0
     v.listen(game:GetService("RunService").Heartbeat,function(dt)
         elapsed+=dt
-        if elapsed>=0.5 then
-            elapsed=0
-            if v.selected and v.selected<=2 then render() end
+        tapElapsed+=dt
+        local refresh=false
+        if tapElapsed>=(eco and 0.3 or 0.1) then
+            tapElapsed=0
+            local visible=a.tapVisible(time())
+            refresh=visible~=showTap
+            showTap=visible
         end
+        if elapsed>=(eco and 1.5 or 0.5) then
+            elapsed=0
+            latest=a.sample(time())
+            refresh=true
+        end
+        if refresh and v.selected then render() end
     end)
     local directoryChanged=v.onChange
     v.onChange=function(index)
         directoryChanged(index)
-        if index<=2 then render() end
+        render()
     end
     v.open(1)
 end
@@ -15567,6 +15975,7 @@ local function main(modules)
         -- This place has a separate, read-only dashboard. Never start Hunt here.
         if game.PlaceId == 133151378618377 then
             mount("Data/UnitCatalog")
+            mount("Core/UnitAdvisor")
             mount("GUI/UnitPanel")
             mount("GUI/UnitDirectory")
             mount("GUI/UnitProgress")
