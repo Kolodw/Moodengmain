@@ -4,6 +4,1067 @@
 local function assemble()
     local modules = {}
 
+-- MODULE Data/UnitCatalog
+-- Static display data only. The catalog includes event entries that may be unavailable.
+modules["Data/UnitCatalog"] = function(app)
+    app.catalog = {
+        trainingRates = {2, 8, 22, 65, 160, 450, 1200, 3200, 8500, 22500, 40000, 65000, 105000, 170000, 270000, 430000, 680000, 1100000, 1750000, 2800000, 4500000, 7500000},
+        stages = {
+            {name = "Sakura's Domain", recommended = 900},
+            {name = "Grand Blue", recommended = 10000},
+            {name = "Snowy Zone", recommended = 40000},
+            {name = "Volcanic Zone", recommended = 170000},
+            {name = "Beast Zone", recommended = 700000},
+            {name = "Demon Realm", recommended = 2500000},
+            {name = "Cosmic Zone", recommended = 18000000},
+            {name = "Divine Realm", recommended = 700000000},
+            {name = "Omniversal Zone", recommended = 2500000000},
+            {name = "Eternals Kingdom", recommended = 10000000000},
+            {name = "Monarch Empire", recommended = 75000000000},
+            {name = "World of Apes", recommended = 400000000000},
+            {name = "A bizarre Town", recommended = 1500000000000},
+            {name = "Cake Island", recommended = 3000000000000},
+            {name = "City of Namek", recommended = 25000000000000},
+        },
+        rarities = {
+            "Common", "Uncommon", "Rare", "Epic", "Legendary",
+            "Mythical", "Cosmic", "Divine", "Omniversal", "Eternal",
+            "Primordial", "Exclusive", "Godlike", "Absolute", "???",
+            "Immortal", "Supreme", "Divinity", "Above All",
+        },
+        -- Group, then display name, rarity and optional alternate name.
+        groups = {
+            {name = "Stage 1", units = {
+                {"Sakura", "Common"},
+                {"Miky", "Common"},
+                {"Junwoo (Weak)", "Uncommon"},
+                {"RockLay", "Uncommon"},
+                {"Misury", "Rare"},
+                {"Noruto", "Rare"},
+                {"Byakoya", "Epic"},
+                {"Gaaro", "Rare"},
+                {"Sesuko", "Epic"},
+                {"Hakashi", "Epic"},
+                {"Mikima", "Legendary"},
+                {"Gilgamesh", "Legendary"},
+            }},
+            {name = "Stage 2", units = {
+                {"Issop", "Common"},
+                {"Buggie", "Uncommon", "Buggy"},
+                {"Ruffy", "Rare"},
+                {"Makyi", "Uncommon"},
+                {"Tanjuro", "Rare"},
+                {"Giiyu", "Epic"},
+                {"Noeel", "Legendary"},
+                {"Lawe", "Legendary", "Law"},
+                {"Mihawck", "Mythical", "Mihawk"},
+                {"Whyte Beard", "Mythical", "White Beard"},
+                {"King Of Pirates", "Cosmic"},
+            }},
+            {name = "Stage 3", units = {
+                {"Kimchi", "Uncommon"},
+                {"Huka", "Uncommon"},
+                {"Grey", "Rare"},
+                {"Rukio", "Rare"},
+                {"Broke", "Epic"},
+                {"Esdeth", "Legendary", "Esdeath"},
+                {"Akeza", "Mythical"},
+                {"Kuran", "Mythical"},
+                {"Toporoki", "Mythical"},
+                {"Tashira", "Cosmic"},
+            }},
+            {name = "Stage 4", units = {
+                {"Shinro", "Uncommon", "Shinra"},
+                {"Marleona", "Uncommon"},
+                {"Ace", "Rare"},
+                {"Endevor", "Rare", "Endeavor"},
+                {"Natzu", "Epic", "Natsu"},
+                {"Benimaro", "Legendary", "Benimaru"},
+                {"Bakogo", "Mythical", "Bakugo"},
+                {"Akaino", "Mythical", "Akainu"},
+                {"Rengoko", "Mythical", "Rengoku"},
+                {"Yamamoto", "Cosmic"},
+                {"Yorichi", "Divine", "Yoriichi"},
+            }},
+            {name = "Stage 5", units = {
+                {"Garo", "Rare"},
+                {"Joho", "Rare"},
+                {"Perfect Cel", "Epic", "Perfect Cell"},
+                {"Muruem", "Legendary"},
+                {"Goliath", "Mythical"},
+                {"Kaiju", "Mythical"},
+                {"Kaidow", "Divine"},
+                {"Moharaga", "Cosmic"},
+            }},
+            {name = "Stage 6", units = {
+                {"Nezuka", "Rare", "Nezuko"},
+                {"Okaron", "Rare", "Okarun"},
+                {"Atachi", "Epic"},
+                {"Kaneky", "Epic", "Kaneki"},
+                {"Asto", "Legendary", "Asta"},
+                {"Ryuck", "Mythical", "Ryuk"},
+                {"Ichiga", "Mythical", "Ichigo"},
+                {"Kokushiba", "Cosmic", "Kokushibo"},
+                {"Sukuno", "Divine", "Sukuna"},
+                {"Muzen", "Omniversal", "Muzan"},
+            }},
+            {name = "Stage 7", units = {
+                {"Mob", "Rare"},
+                {"Lelouche", "Rare", "Lelouch"},
+                {"Borus", "Epic", "Boros"},
+                {"Goko Black", "Epic", "Goku Black"},
+                {"Aizon", "Legendary", "Aizen"},
+                {"Cosmic Garo", "Mythical", "Cosmic Garou"},
+                {"Beeros", "Mythical", "Beerus"},
+                {"Beast Gohen", "Cosmic", "Beast Gohan"},
+                {"Gozo", "Divine", "Gojo"},
+                {"Zenno", "Omniversal", "Zeno"},
+            }},
+            {name = "Stage 8", units = {
+                {"Meliodus", "Epic", "Meliodas"},
+                {"Zenetsu", "Epic", "Zenitsu"},
+                {"Dabora", "Legendary", "Dabra"},
+                {"Gon", "Legendary"},
+                {"Yuji Itadory", "Mythical", "Yuji"},
+                {"Boo", "Mythical", "Buu"},
+                {"Broli", "Cosmic", "Broly"},
+                {"Eskanor", "Cosmic", "Escanor"},
+                {"Six Paths Noruto", "Divine", "Six Path"},
+                {"Saitoma", "Divine", "Saitama"},
+                {"Whiss", "Omniversal", "Whis"},
+            }},
+            {name = "Stage 9", units = {
+                {"Anoss Voldigod", "Epic", "Anos"},
+                {"Gon Adult", "Legendary", "Beast Kid"},
+                {"Six Path Medara", "Legendary", "Medara"},
+                {"Aizon Hogyoko", "Mythical", "Aizen (Perfect)"},
+                {"Rimuro Tempes", "Mythical", "Rimuru"},
+                {"Mob Psyco 999%", "Cosmic", "Mob 999%"},
+                {"Yhwack", "Cosmic", "Ywach"},
+                {"Ruffy Gear 5", "Divine", "Gear 5"},
+                {"Saitoma Serious Mode", "Omniversal", "Saitama (Serious)"},
+                {"Goko MUI", "Omniversal", "MUI"},
+                {"Anti-Spyral", "Eternal", "Anti Spiral"},
+            }},
+            {name = "Stage 10", units = {
+                {"Freyren", "Legendary"},
+                {"Gabimoru", "Mythical"},
+                {"Yano", "Mythical"},
+                {"Olucardo", "Cosmic"},
+                {"Kanpechi", "Cosmic"},
+                {"Ichiro Salvation", "Divine"},
+                {"Atomic Boy", "Divine"},
+                {"The Beast", "Omniversal"},
+                {"The Berserker", "Omniversal"},
+                {"Diow Overheaven", "Eternal"},
+                {"Grand Regent", "Eternal"},
+                {"Imuw", "Eternal"},
+            }},
+            {name = "Stage 11", units = {
+                {"In Chae", "Mythical"},
+                {"Vigilante Hero", "Mythical"},
+                {"Bachiy", "Cosmic"},
+                {"Sigris", "Cosmic"},
+                {"Bewru", "Divine"},
+                {"Vigil", "Divine"},
+                {"Demon Monarch", "Omniversal", "Asta Full Demon"},
+                {"Homelender", "Omniversal", "Homelander"},
+                {"All Four One", "Eternal", "All for One"},
+                {"Bansho Man", "Eternal"},
+                {"Bellion", "Primordial"},
+                {"Shadow Monarch", "Primordial"},
+            }},
+            {name = "Stage 12", units = {
+                {"Thunder God", "Legendary"},
+                {"JanMiro", "Mythical"},
+                {"Hisharima", "Cosmic"},
+                {"Thorfann", "Divine"},
+                {"Iroshi Ran", "Omniversal"},
+                {"Manipulator", "Omniversal"},
+                {"God Of War", "Eternal"},
+                {"Overlord", "Eternal"},
+                {"One Eyed", "Primordial"},
+                {"Kitsune", "Primordial"},
+                {"Great Ape", "Godlike"},
+                {"Sun", "Godlike"},
+            }},
+            {name = "Stage 13", units = {
+                {"Mosh", "Cosmic", "Mash"},
+                {"Hosoka", "Divine", "Hisoka"},
+                {"Gintaki", "Divine", "Gintoki"},
+                {"Rohan Koshibe", "Omniversal", "Rohan Kishibe"},
+                {"Josoke", "Omniversal", "Josuke"},
+                {"Kiro Yoshikage", "Eternal", "Kira Yoshikage"},
+                {"Jonathon Jaestar", "Primordial", "Jonathan Joestar"},
+                {"Rocks D. Xebek", "Godlike", "Rocks D. Xebec"},
+                {"Giarno", "Godlike", "Giorno"},
+                {"Pochito True Form", "Absolute", "Pochita True Form"},
+                {"Puccy", "Absolute", "Pucci"},
+                {"Venam", "Absolute", "Venom"},
+                {"Modoka", "???", "Madoka"},
+                {"Gyra", "???", "Gyro"},
+                {"Cornage", "Immortal", "Carnage"},
+                {"Gon Park", "Immortal", "Gun Park"},
+            }},
+            {name = "Stage 14", units = {
+                {"Senko", "Divine", "Senku"},
+                {"Kito", "Divine", "Kite"},
+                {"Gako", "Divine", "Gaku"},
+                {"Asuno", "Omniversal", "Asuna"},
+                {"Kirita", "Omniversal", "Kirito"},
+                {"Nagumu", "Omniversal", "Nagumo"},
+                {"Miles Moralez", "Eternal", "Miles Morales"},
+                {"Spider-Mann 2099", "Eternal", "Spider-Man 2099"},
+                {"Moon Knyght", "Eternal", "Moon Knight"},
+                {"Sinbadd", "Primordial", "Sinbad"},
+                {"Yamata", "Primordial", "Yamato"},
+                {"Gabon", "Primordial", "Gaban"},
+                {"Doflamingu", "Godlike", "Doflamingo"},
+                {"Ghost Raider", "Godlike", "Ghost Rider"},
+                {"Conquost", "Godlike", "Conquest"},
+                {"The Frontmann", "Absolute", "The Frontman"},
+                {"Konaki Black Reaper", "Absolute", "Kaneki Black Reaper"},
+                {"Majin Andraid 21", "Absolute", "Majin Android 21"},
+                {"Ichiga Mugetso", "???", "Ichigo Mugetsu"},
+                {"Big Mam", "Immortal", "Big Mom"},
+                {"Urumo", "Immortal", "Uruma"},
+                {"Vegitto Super Saiyan Blue", "Supreme", "Vegito Super Saiyan Blue"},
+                {"Marko", "Supreme", "Marco"},
+                {"Katakuro", "Supreme", "Katakuri"},
+            }},
+            {name = "Stage 15", units = {
+                {"Takomuro", "Eternal", "Takamura"},
+                {"Rei Oyanomi", "Eternal", "Rei Ayanami"},
+                {"Tany Sterk", "Primordial", "Tony Stark"},
+                {"Boa Honcack", "Primordial", "Boa Hancock"},
+                {"Ae Hoshano", "Godlike", "AI"},
+                {"Gronolo", "Godlike", "Granolah"},
+                {"Dusk Hunter", "Absolute", "D"},
+                {"Olbeda", "???", "Albedo (Overlord)"},
+                {"Gravity Admiral", "Immortal", "Fujitora"},
+                {"Saiko Kusua", "Supreme", "Saiki Kusuo"},
+                {"Iren Mon", "Divinity", "Iron Man"},
+                {"Goko (God Form)", "Divinity", "Goku (Super Saiyan God)"},
+            }},
+            {name = "Shop", units = {
+                {"True Gambler", "Omniversal"},
+                {"Nonoma", "Eternal"},
+                {"Mohita", "Primordial"},
+                {"Gato", "Primordial"},
+                {"Ultimate Sorcerer", "Exclusive"},
+                {"Demon King Heian", "Exclusive"},
+                {"Ultimate Striker", "Eternal"},
+                {"Nitaru", "Primordial"},
+                {"Joyo", "Exclusive"},
+                {"Kurama", "Exclusive"},
+                {"Kurama Perfect Susanoo", "Godlike", "KuramaPerfectSusanoo"},
+                {"Y/X", "Godlike", "Arceus"},
+                {"Aiko", "Omniversal"},
+                {"Lorenzo", "Eternal"},
+                {"King Of Field", "Primordial"},
+                {"Shidou", "Primordial"},
+                {"Nagi", "Exclusive"},
+                {"Kaisszer", "Exclusive"},
+                {"Isagi", "Godlike"},
+                {"Rewnhard", "Eternal"},
+                {"Mage Emperor", "Primordial"},
+                {"Shenks", "Exclusive"},
+                {"Hero X", "Godlike"},
+                {"L", "Absolute"},
+                {"Kira", "Immortal"},
+                {"Tatsumaki", "Primordial"},
+                {"Doctor Doom", "Exclusive"},
+                {"Thanos", "Absolute"},
+                {"Griffith", "Absolute"},
+                {"Femto", "Immortal"},
+                {"Okira Fodo", "Immortal", "Akira Fudo"},
+                {"Devilmon", "Supreme", "Devilman"},
+                {"Benn 10", "Immortal", "Ben 10"},
+                {"Aliien X", "Divinity", "Alien X"},
+                {"Albido", "Immortal", "Albedo"},
+                {"Negative Heatblost", "Divinity", "Negative Heatblast"},
+                {"Ichiba Hyosube", "Absolute", "Ichibe Hyosube"},
+                {"Harribell", "???", "Harribel"},
+                {"Barragon", "Immortal", "Barragan"},
+                {"Grimmjaw Pantera", "Supreme", "Grimmjow Pantera"},
+                {"Aizan Final Form", "Divinity", "Aizen Final Form"},
+                {"Boruta (Two Blue Vortex)", "Absolute", "Boruto (Two Blue Vortex)"},
+                {"Obita (Ten Tails Jinchuriki)", "???", "Obito (Ten Tails Jinchuriki)"},
+                {"Itochi (Edo Tensei)", "Immortal", "Itachi (Edo Tensei)"},
+                {"Isshika Otsutsuki", "Immortal", "Isshiki Otsutsuki"},
+                {"Minoto (Kurama Mode)", "Supreme", "Minato (Kurama Mode)"},
+                {"Mighty Guy (8 Gates)", "Divinity", "Might Guy (8 Gates)"},
+                {"Sanz", "Supreme", "Sans"},
+                {"Lokki (Trickster God)", "Supreme", "Loki (Trickster God)"},
+                {"Makunuchi Ippo", "Immortal", "Makunouchi Ippo"},
+                {"Shisuii", "???", "Shisui"},
+                {"Galoctus", "Above All", "Galactus"},
+                {"Yorichi & Kokushiba", "Above All", "Yoriichi And Kokushibo"},
+                {"Vegoto", "Above All", "Vegito"},
+                {"Broli (Full Power)", "Divinity", "Broly (Full Power)"},
+                {"All Four One (Awakened)", "Divinity", "All For One (Awakened)"},
+                {"Rengoko & Akoza", "Divinity", "Rengoku And Akaza"},
+                {"Sara & Shira", "Divinity", "Sora And Shiro"},
+                {"Karz", "Supreme", "Kars"},
+                {"Broli (Wrathful)", "Supreme", "Broly (Wrathful)"},
+                {"Avator Oang", "Supreme", "Avatar Aang"},
+                {"Sabar Altar", "Supreme", "Saber Alter"},
+                {"Goko SSJ3", "Supreme", "Goku SSJ3"},
+                {"Angil Devel", "Immortal", "Angel Devil"},
+                {"Sabar", "Immortal", "Saber"},
+                {"Ray Mostang", "Immortal", "Roy Mustang"},
+                {"Hallow Knite", "Immortal", "Hollow Knight"},
+                {"Chosa (Awakened)", "???", "Choso (Awakened)"},
+                {"Zuka", "???", "Zuko"},
+                {"Tsuno", "???", "Tsuna"},
+                {"Sonji (Ifrot Jombe)", "Absolute", "Sanji (Ifrit Jambe)"},
+                {"Payn (Six Paths)", "Above All", "Pain (Six Paths)"},
+                {"Ichiga & Rukio", "Above All", "Ichigo And Rukia"},
+            }},
+            {name = "Dungeons", units = {
+                {"Onosuke", "Legendary", "Inosuke"},
+                {"Choi Jang-In", "Mythical", "Choi Jong-In"},
+                {"Chosa", "Divine", "Choso"},
+                {"Toja", "Omniversal", "Toji"},
+                {"Adom Smasher", "Primordial", "Adam Smasher"},
+                {"Omno Man", "Exclusive", "Omni Man"},
+                {"Gageta", "Godlike", "Gogeta"},
+                {"Perfect Susonoo", "Godlike", "Perfect Susanoo"},
+                {"Thamos Andre", "Absolute", "Thomas Andre"},
+                {"Sanomi", "Godlike", "Sanemi"},
+                {"Vegota", "Absolute", "Vegeta"},
+                {"Shinoba", "Cosmic", "Shinobu"},
+                {"Igora", "Cosmic", "Iguro"},
+                {"Moichiro", "Divine", "Muichiro"},
+                {"Yuichoro", "Divine", "Yuichiro"},
+                {"Johnny Jaestar", "Omniversal", "Johnny Joestar"},
+                {"Somon", "Omniversal", "Simon"},
+                {"Rado", "Eternal", "Rudo"},
+                {"Dovid Martinez", "Eternal", "David Martinez"},
+                {"Peccolo", "Primordial", "Piccolo"},
+                {"Edward Elroc", "Godlike", "Edward Elric"},
+                {"Ossei", "Absolute", "Issei"},
+                {"Tronks", "Divine", "Trunks"},
+                {"Kamona", "Divine", "Kamina"},
+                {"Tangen", "Omniversal", "Tengen"},
+                {"Ganos", "Omniversal", "Genos"},
+                {"Akoshi", "Eternal", "Akashi"},
+                {"Gyomai", "Eternal", "Gyomei"},
+                {"Coolar", "Primordial", "Cooler"},
+                {"Jack Honma", "Primordial", "Jack Hanma"},
+                {"Zaro Wano", "Godlike", "Zoro Wano"},
+                {"Vali Lucofer", "Absolute", "Vali Lucifer"},
+                {"Optomus Prime", "Absolute", "Optimus Prime"},
+                {"Shigaroki", "???", "Shigaraki"},
+                {"Joren", "Immortal", "Jiren"},
+                {"Yuto", "Cosmic", "Yuta"},
+                {"Eta Owl", "Immortal", "Eto Owl"},
+            }},
+            {name = "Valley of the End", units = {
+                {"Forn", "Eternal", "Fern"},
+                {"Mamo Ayase", "Primordial", "Momo Ayase"},
+                {"Roze", "Exclusive", "Reze"},
+                {"Toro Sakamoto (Slim)", "Godlike", "Taro Sakamoto (Slim)"},
+                {"Hommel", "Absolute", "Himmel"},
+                {"Aquo", "???", "Aqua"},
+                {"Tonjiro (Hinokami Kagura)", "Immortal", "Tanjiro (Hinokami Kagura)"},
+                {"Kuropika (Suit)", "Supreme", "Kurapika (Suit)"},
+                {"Yami Yogi", "Supreme", "Yami Yugi"},
+                {"Ashbarn", "Divinity", "Ashborn"},
+                {"Sontry", "Divinity", "Sentry"},
+                {"The Voyd", "Divinity", "The Void"},
+                {"Soshiro Hoshona", "Godlike", "Soshiro Hoshina"},
+                {"Howks", "Godlike", "Hawks"},
+                {"Zabaza Momochi", "Absolute", "Zabuza Momochi"},
+                {"Dobi", "Absolute", "Dabi"},
+                {"Capitono", "???", "Capitano"},
+                {"Orochomaru", "???", "Orochimaru"},
+                {"Jahon Liebert", "Immortal", "Johan Liebert"},
+                {"Lelauch (Emperor)", "Divinity", "Lelouch (Emperor)"},
+                {"Sasoke (Curse Mark)", "Immortal", "Sasuke (Curse Mark)"},
+                {"Killor Bee", "Absolute", "Killer Bee"},
+                {"Megumon", "Absolute", "Megumin"},
+                {"Jiroiya (Sage)", "???", "Jiraiya (Sage)"},
+                {"Goko SSJ4 (Daima)", "Immortal", "Goku SSJ4 (Daima)"},
+                {"Aizon (TYBW)", "Immortal", "Aizen (TYBW)"},
+                {"Hoshirama (Sage)", "Supreme", "Hashirama (Sage)"},
+                {"Koshou Orima", "Divinity", "Kishou Arima (Divinity)"},
+                {"Narato (4 Tails)", "Divinity", "Naruto (4 Tails)"},
+            }},
+            {name = "Infinity Castle", units = {
+                {"Kaogaku", "Mythical", "Kaigaku"},
+                {"Gyutoro", "Cosmic", "Gyutaro"},
+                {"Dako", "Divine", "Daki"},
+                {"Akome", "Omniversal", "Akame"},
+                {"Koshimo", "Eternal", "Kashimo"},
+                {"Jetstream Som", "Eternal", "Jetstream Sam"},
+                {"Chrallo", "Immortal", "Chrollo"},
+                {"Shunsoi", "Godlike", "Shunsui"},
+                {"Gon Ichimaru", "Godlike", "Gin Ichimaru"},
+                {"Dozai", "Godlike", "Dazai"},
+                {"Donte", "Godlike", "Dante"},
+                {"Grommjow", "Absolute", "Grimmjow"},
+                {"Storrk", "Absolute", "Starrk"},
+                {"Ulquiarra", "Absolute", "Ulquiorra"},
+                {"Diavola", "Immortal", "Diavolo"},
+                {"Doumo", "Immortal", "Douma"},
+                {"Kurimi Tokisaki", "Immortal", "Kurumi Tokisaki"},
+                {"Ubuyashoki", "Supreme", "Ubuyashiki"},
+                {"Muzon Kibutsuji", "Supreme", "Muzan Kibutsuji"},
+                {"Saint Soturn", "Supreme", "Saint Saturn"},
+                {"Zamosu", "Supreme", "Zamasu"},
+            }},
+            {name = "Limited", units = {
+                {"Jaw Titan", "Cosmic"},
+                {"Beast Titan", "Cosmic"},
+                {"Female Titan", "Divine"},
+                {"Armored Titan", "Divine"},
+                {"Warhammer Titan", "Omniversal"},
+                {"Smart Collosal", "Omniversal"},
+                {"Freedom Titan", "Eternal"},
+                {"Ackerman", "Primordial"},
+                {"Yeager", "Exclusive"},
+            }},
+            {name = "Olympus", units = {
+                {"Loki", "Cosmic"},
+                {"Qin Shi Huang", "Divine"},
+                {"Poseidon", "Omniversal"},
+                {"Thor", "Eternal"},
+                {"Hades", "Primordial"},
+                {"Buddha", "Primordial"},
+                {"Zeus", "Exclusive"},
+                {"Kaido Dragon", "Godlike"},
+            }},
+            {name = "Craft Machine", units = {
+                {"Yusuko (Demon)", "Immortal", "Yusuke (Demon)"},
+                {"Hiel (Darkness Flame)", "Supreme", "Hiei (Darkness Flame)"},
+                {"The Batmann Who Laughs", "Supreme", "The Batman Who Laughs"},
+                {"Narato Baryon", "Supreme", "Naruto Baryon"},
+                {"Lufy Sun God (Gear 6)", "Divinity", "Luffy Sun God (Gear 6)"},
+            }},
+            {name = "Summon", units = {
+                {"Gorren Loggan", "Above All", "Gurren Laggan"},
+                {"Ulquiarra Awakened", "Above All", "Ulquiorra Awakened"},
+                {"Rimuro Awakened", "Above All", "Rimuru Awakened"},
+                {"Borus Awakened", "Divinity", "Boros Awakened"},
+                {"Yoroichi Awakened", "Divinity", "Yoruichi Awakened"},
+                {"Demon King Tonjiro", "Divinity", "Demon King Tanjiro"},
+                {"Kishen", "Divinity", "Kishin"},
+                {"Funny Volentine", "Supreme", "Funny Valentine"},
+                {"Koshimo Awakened", "Supreme", "Kashimo Awakened"},
+                {"Eta", "Supreme", "Eto"},
+                {"Higoruma", "Supreme", "Higuruma"},
+                {"Rim Oni", "Immortal", "Rem Oni"},
+                {"Ohmo", "Immortal", "Ohma"},
+                {"Polnoref", "Immortal", "Polnaref"},
+                {"Narato & Sasoke", "Above All", "Naruto And Sasuke"},
+                {"Yuja & Todu", "Above All", "Yuji And Todo"},
+                {"Ichiga & Hollow Ichiga", "Above All", "Ichigo And Hollow Ichigo"},
+                {"Brazilian Mikoo", "Divinity", "Brazilian Miku"},
+                {"Gan & Killoa", "Divinity", "Gon And Killua"},
+                {"Saul & Moka", "Divinity", "Soul And Maka"},
+                {"Meliodus Demon King", "Divinity", "Meliodas Demon King"},
+                {"Xeno Goko", "Divinity", "Xeno Goku"},
+                {"Rim & Rom", "Supreme", "Rem And Ram"},
+                {"Tetsua", "Supreme", "Tetsuo"},
+                {"Ryoko Kisarogi", "Supreme", "Ryuko Kisaragi"},
+                {"Rudeos Greyrot", "Supreme", "Rudeus Greyrat"},
+                {"Battle Boast", "Supreme", "Battle Beast"},
+                {"Neferpitoo", "Immortal", "Neferpitou"},
+                {"Obita Uchiho", "Immortal", "Obito Uchiha"},
+                {"Kei Uzoki", "Immortal", "Kei Uzuki"},
+                {"Onya Forgor", "Immortal", "Anya Forger"},
+                {"Vegota SSJ3 (Daimo)", "Immortal", "Vegeta SSJ3 (Daima)"},
+                {"Rin Amamio (Jokor)", "Immortal", "Ren Amamiya (Joker)"},
+                {"Osarogy", "Immortal", "Osaragi"},
+            }},
+            {name = "Christmas", units = {
+                {"Rukio (Bankai)", "Above All", "Rukia (Bankai)"},
+                {"Krampus Sukuno", "Divinity", "Krampus Sukuna"},
+                {"Santa Saitoma", "Divinity", "Santa Saitama"},
+                {"Santa Gozo", "Divinity", "Santa Gojo"},
+                {"Hitsugoya True Form", "Supreme", "Hitsugaya True Form"},
+                {"Tsaritso", "Supreme", "Tsaritsa"},
+                {"Santa Whitebeerd", "Supreme", "Santa Whitebeard"},
+                {"Tobiramo", "Immortal", "Tobirama"},
+                {"Uraumi", "Immortal", "Uraume"},
+                {"Todoroko (Santa)", "???", "Todoroki (Santa)"},
+                {"Emillia", "???", "Emilia"},
+                {"Ghiacco", "Absolute", "Ghiaccio"},
+                {"Hako Ninja", "Absolute", "Haku Ninja"},
+                {"Monett", "Godlike", "Monet"},
+                {"Cirrno", "Godlike", "Cirno"},
+                {"Yeti", "Exclusive"},
+            }},
+        },
+    }
+end
+-- END MODULE Data/UnitCatalog
+
+-- MODULE GUI/UnitPanel
+-- UI primitives and window lifecycle for the unit tracker.
+modules["GUI/UnitPanel"] = function(app)
+    local input = game:GetService("UserInputService")
+    local px, dim, rgb = UDim2.fromOffset, UDim2.new, Color3.fromRGB
+    local c = {
+        base=rgb(20,20,32), raised=rgb(33,33,49), track=rgb(49,48,68), edge=rgb(69,67,93),
+        white=rgb(248,246,255), dim=rgb(183,183,209), ink=rgb(29,22,48),
+        pink=rgb(255,169,194), lilac=rgb(190,170,255), mint=rgb(106,233,194), gold=rgb(255,203,137),
+    }
+    local function new(kind, parent, name, props)
+        local o = Instance.new(kind)
+        o.Name = name
+        for key, value in pairs(props) do o[key] = value end
+        o.Parent = parent
+        return o
+    end
+    local function round(o, r)
+        new("UICorner",o,"Round",{CornerRadius=UDim.new(0,r)})
+        return o
+    end
+    local function frame(parent, name, pos, size, color, radius)
+        local o = new("Frame",parent,name,{
+            Position=pos, Size=size, BackgroundColor3=color or c.base,
+            BackgroundTransparency=color and 0 or 1, BorderSizePixel=0,
+        })
+        if radius then round(o,radius) end
+        return o
+    end
+    local function label(parent, name, text, pos, size, fontSize, color, bold, align)
+        return new("TextLabel",parent,name,{
+            Position=pos,Size=size,Text=text,TextSize=fontSize,TextColor3=color,
+            BackgroundTransparency=1,BorderSizePixel=0,TextXAlignment=align or Enum.TextXAlignment.Left,
+            Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham, TextTruncate=Enum.TextTruncate.AtEnd,
+        })
+    end
+    local function button(parent,name,text,pos,size,bg,fg,fn)
+        local b = round(new("TextButton",parent,name,{
+            Position=pos,Size=size,Text=text,Font=Enum.Font.GothamBold,TextSize=15,
+            TextColor3=fg,BackgroundColor3=bg,BorderSizePixel=0,TextTruncate=Enum.TextTruncate.AtEnd,
+        }),11)
+        b.Activated:Connect(fn)
+        return b
+    end
+    local function gradient(o,from,to)
+        new("UIGradient",o,"Tint",{Color=ColorSequence.new(from,to),Rotation=16})
+    end
+    local function listen(signal,fn)
+        table.insert(app.connections,signal:Connect(fn))
+    end
+    local screen = new("ScreenGui",app.gui,app.panelName,{
+        DisplayOrder=50,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
+    })
+    screen.Destroying:Connect(function()
+        for _,conn in ipairs(app.connections) do conn:Disconnect() end
+        table.clear(app.connections)
+    end)
+    local safe = frame(screen,"SafeArea",px(0,0),dim(1,0,1,0))
+    local panel = frame(safe,"UnitPanel",px(0,0),px(640,568),c.base,22)
+    panel.Active = true
+    new("UIStroke",panel,"Outline",{Color=c.edge,Thickness=1,Transparency=0.2})
+    local header = frame(panel,"Header",px(0,0),dim(1,-100,0,66))
+    header.Active = true
+    -- A small hippo drawn with native shapes so the panel needs no image requests.
+    local function hippo(parent,x,y)
+        local mark = frame(parent,"Hippo",px(x,y),px(42,42))
+        for _,left in ipairs({4,28}) do
+            frame(mark,"Ear",px(left,4),px(10,11),c.pink,5)
+            frame(mark,"Inner",px(left+3,7),px(4,5),c.ink,2)
+        end
+        frame(mark,"Head",px(2,8),px(38,30),c.lilac,15)
+        for _,left in ipairs({11,27}) do frame(mark,"Eye",px(left,16),px(4,5),c.ink,2) end
+        frame(mark,"Nose",px(6,23),px(30,16),c.pink,8)
+        for _,left in ipairs({14,24}) do frame(mark,"Dot",px(left,28),px(4,4),c.ink,2) end
+    end
+    hippo(header,14,11)
+    label(header,"Brand","MOODENG",px(66,10),dim(1,-68,0,27),20,c.white,true)
+    label(header,"Subtitle","UNIT TRACKER",px(67,34),dim(1,-69,0,20),11,c.lilac,true)
+    local mini
+    local function toggle()
+        panel.Visible = not panel.Visible
+        mini.Visible = not panel.Visible
+    end
+    mini = button(safe,"Reopen","",px(10,10),px(52,52),c.raised,c.white,toggle)
+    hippo(mini,5,4)
+    mini.Visible = false
+    button(panel,"Minimize","−",dim(1,-98,0,13),px(38,38),c.raised,c.dim,toggle).TextSize=22
+    button(panel,"Close","×",dim(1,-53,0,13),px(38,38),c.raised,c.pink,function()
+        screen:Destroy()
+    end).TextSize=23
+    listen(input.InputBegan,function(event,processed)
+        if not processed and event.KeyCode==Enum.KeyCode.RightShift and not input:GetFocusedTextBox() then
+            toggle()
+        end
+    end)
+
+    local tabs = frame(panel,"Tabs",px(14,65),dim(1,-28,0,44),c.raised,13)
+    local pages, nav = {}, {}
+    local view = {c=c, new=new, frame=frame, label=label, button=button, round=round,
+        gradient=gradient, listen=listen, pages=pages, panel=panel, screen=screen, safe=safe}
+    app.view = view
+    local suffixes={"","K","M","B","T","Qa","Qi"}
+    function view.compact(n)
+        if not n then return "—" end
+        if n>=1e21 then return ("%.2e"):format(n) end
+        local i=1
+        while n>=1000 and i<#suffixes do n/=1000 i+=1 end
+        return ("%.2f"):format(n):gsub("%.?0+$","")..suffixes[i]
+    end
+    function view.open(index)
+        for i,page in ipairs(pages) do
+            page.Visible = i==index
+            nav[i].BackgroundTransparency = i==index and 0 or 1
+            nav[i].TextColor3 = i==index and c.ink or c.dim
+        end
+        view.selected = index
+        if view.onChange then view.onChange(index) end
+    end
+    for i,title in ipairs({"ภาพรวม","การฝึก","ด่าน","ยูนิต"}) do
+        nav[i] = button(tabs,"Tab"..i,title,dim((i-1)/4,3,0,3),dim(0.25,-6,1,-6),c.lilac,c.ink,function()
+            view.open(i)
+        end)
+        pages[i] = new("ScrollingFrame",panel,"Page"..i,{
+            Position=px(14,121),Size=dim(1,-24,1,-135),BackgroundTransparency=1,
+            BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=c.edge,
+            ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=px(0,0),
+            ClipsDescendants=true,Visible=false,
+        })
+    end
+    local drag,origin,start
+    local function place(x,y)
+        local s = safe.AbsoluteSize
+        panel.Position=px(math.clamp(x,0,math.max(0,s.X-panel.Size.X.Offset)),
+            math.clamp(y,0,math.max(0,s.Y-panel.Size.Y.Offset)))
+    end
+    local function resize()
+        local s = safe.AbsoluteSize
+        if s.X<=0 or s.Y<=0 then return end
+        drag=nil
+        local w,h=math.min(640,s.X-16),math.min(570,s.Y-16)
+        panel.Size=px(math.max(1,w),math.max(1,h))
+        place(math.floor((s.X-w)/2),math.floor((s.Y-h)/2))
+        if view.onResize then view.onResize(w,h) end
+    end
+    header.InputBegan:Connect(function(e)
+        if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then
+            drag,origin,start=e,e.Position,panel.Position
+        end
+    end)
+    listen(input.InputChanged,function(e)
+        if drag and (e==drag or (drag.UserInputType==Enum.UserInputType.MouseButton1
+            and e.UserInputType==Enum.UserInputType.MouseMovement)) then
+            place(start.X.Offset+e.Position.X-origin.X,start.Y.Offset+e.Position.Y-origin.Y)
+        end
+    end)
+    listen(input.InputEnded,function(e)
+        if e==drag or e.UserInputType==Enum.UserInputType.MouseButton1 then drag=nil end
+    end)
+    safe:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    resize()
+end
+-- END MODULE GUI/UnitPanel
+
+-- MODULE GUI/UnitDirectory
+-- The index is a reference list. It does not infer collection ownership from the map.
+modules["GUI/UnitDirectory"] = function(app)
+    local v, data = app.view, app.catalog
+    local c, label, frame, button = v.c, v.label, v.frame, v.button
+    local px, dim = UDim2.fromOffset, UDim2.new
+    local right, center = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+    local stages, list = v.pages[3], v.pages[4]
+    local units, rarityColor = {}, {}
+    local palette = {c.dim,c.mint,c.lilac,c.pink,c.gold}
+    for i,name in ipairs(data.rarities) do
+        rarityColor[name]=palette[(i-1)%#palette+1]
+    end
+    for index,group in ipairs(data.groups) do
+        for _,row in ipairs(group.units) do
+            local keywords={row[1],row[2],group.name}
+            if row[3] then table.insert(keywords,row[3]) end
+            if row[2]=="???" then table.insert(keywords,"Mystery") end
+            table.insert(units,{name=row[1],category=index,rarity=row[2],alias=row[3],
+                search=string.lower(table.concat(keywords," "))})
+        end
+    end
+    local selectedGroup, selectedRank, menu
+    local filtered = {}
+    local filter = frame(v.panel,"Filters",px(14,120),dim(1,-28,0,128))
+    filter.Visible=false
+    local search = v.round(v.new("TextBox",filter,"Search",{
+        Size=dim(1,-52,0,41),Position=px(0,0),BorderSizePixel=0,BackgroundColor3=c.raised,
+        Font=Enum.Font.Gotham,TextSize=15,TextColor3=c.white,PlaceholderColor3=c.dim,
+        PlaceholderText="ค้นหาชื่อยูนิตหรือชื่อในไฟล์",Text="",ClearTextOnFocus=false,
+        TextXAlignment=Enum.TextXAlignment.Left,ClipsDescendants=true,
+    }),11)
+    v.new("UIPadding",search,"Inset",{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,8)})
+    local redraw
+    local function reset(index)
+        selectedGroup,selectedRank,menu=index,nil,nil
+        search.Text=""
+        redraw()
+    end
+    button(filter,"Clear","ล้าง",dim(1,-45,0,0),px(45,41),c.track,c.dim,function() reset(nil) end)
+    local function selector(kind,x,offset)
+        return button(filter,kind,"",dim(x,offset,0,48),dim(0.5,-4,0,39),c.raised,c.white,function()
+            if menu==kind then menu=nil else menu=kind end
+            redraw()
+        end)
+    end
+    local groupButton = selector("Group",0,0)
+    local rankButton = selector("Rarity",0.5,4)
+    local summary=label(filter,"Count","",px(3,91),dim(1,-6,0,30),13,c.dim,false)
+    -- A separate page keeps long names readable without moving the filtered list.
+    local details=v.new("ScrollingFrame",v.panel,"UnitDetails",{
+        Position=px(14,121),Size=dim(1,-24,1,-135),BackgroundTransparency=1,
+        BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=c.edge,
+        ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=px(0,345),
+        ClipsDescendants=true,Visible=false,
+    })
+    button(details,"BackToList","‹  กลับไปรายการ",px(0,0),px(145,40),c.raised,c.dim,function() v.open(4) end)
+    local card=frame(details,"UnitCard",px(0,52),dim(1,-5,0,222),c.raised,16)
+    local grade=label(card,"RarityName","",px(17,12),dim(1,-34,0,24),15,c.mint,true)
+    local title=label(card,"FullName","",px(16,37),dim(1,-32,0,64),22,c.white,true)
+    local alias=label(card,"OtherName","",px(17,101),dim(1,-34,0,46),14,c.dim,false)
+    title.TextWrapped,alias.TextWrapped=true,true
+    frame(card,"Rule",px(16,153),dim(1,-32,0,1),c.edge)
+    local source=label(card,"SourceGroup","",px(17,161),dim(1,-34,0,55),15,c.lilac,true)
+    source.TextWrapped=true
+    local current
+    local pin=button(details,"PinGoal","",px(0,286),dim(1,-5,0,47),c.lilac,c.ink,function()
+        if v.goal==current then v.goal=nil else v.goal=current end
+        v.pages[1].CanvasPosition=Vector2.zero
+        v.open(1)
+    end)
+    function v.showUnit(entry)
+        v.open(4)
+        current=entry
+        search:ReleaseFocus()
+        filter.Visible,list.Visible=false,false
+        details.Visible=true
+        details.CanvasPosition=Vector2.zero
+        grade.Text=entry.rarity
+        grade.TextColor3=rarityColor[entry.rarity] or c.lilac
+        title.Text=entry.name
+        alias.Text="ชื่อในไฟล์   "..(entry.alias or entry.name)
+        local stage=data.stages[entry.category]
+        source.Text=data.groups[entry.category].name..(stage and "   ·   "..stage.name.."\nSpeed แนะนำ  "..v.compact(stage.recommended) or "")
+        pin.Text=v.goal==entry and "เลิกปักหมุด" or "ปักหมุดเป็นเป้าหมาย"
+    end
+    -- Recycle a screenful of rows even when all 414 entries are shown.
+    local rows, step, inset={},58,0
+    local function makeRow(i)
+        local row=button(list,"Row"..i,"",px(0,0),dim(1,-5,0,step-5),c.raised,c.white,function()
+            local entry=filtered[rows[i].index]
+            if not entry then return end
+            if not menu then v.showUnit(entry) return end
+            if menu=="Group" then selectedGroup=entry.value else selectedRank=entry.value end
+            menu=nil
+            redraw()
+        end)
+        local tag=frame(row,"Tag",px(10,10),px(32,32),c.track,10)
+        rows[i]={
+            box=row, initial=label(tag,"Initial","",px(0,0),dim(1,0,1,0),16,c.lilac,true,center),
+            title=label(row,"NameLine","",px(52,4),dim(1,-152,0,24),15,c.white,true),
+            detail=label(row,"Detail","",px(52,26),dim(1,-62,0,22),13,c.dim,false),
+            rank=label(row,"Grade","",dim(1,-102,0,4),px(91,24),13,c.gold,true,right)
+        }
+        return rows[i]
+    end
+    local function paint()
+        local first=math.max(0,math.floor((list.CanvasPosition.Y-inset)/step))
+        local visible=math.ceil(v.panel.Size.Y.Offset/step)+1
+        for i=1, math.max(visible,#rows) do
+            local row=rows[i] or makeRow(i)
+            local index=first+i
+            local entry=filtered[index]
+            row.box.Visible=entry~=nil and i<=visible
+            row.index=index
+            if row.box.Visible then
+                local color=rarityColor[entry.rarity] or c.lilac
+                row.box.Position=px(0,inset+(index-1)*step)
+                row.initial.Text=menu and "›" or string.upper(entry.name:sub(1,1))
+                row.initial.TextColor3=color
+                row.title.Text=entry.name
+                row.rank.TextColor3=color
+                if menu then
+                    row.title.Size=dim(1,-60,0,24)
+                    row.detail.Text=menu=="Group" and "เลือกหมวดนี้" or "เลือกระดับนี้"
+                    row.rank.Text=""
+                else
+                    row.title.Size=dim(1,-152,0,24)
+                    row.detail.Text=data.groups[entry.category].name..(entry.alias and "   /   "..entry.alias or "")
+                    row.rank.Text=entry.rarity
+                end
+            end
+        end
+    end
+    local empty=label(list,"Empty","ไม่พบยูนิต ลองเปลี่ยนคำค้นหรือล้างตัวกรอง",px(0,5),dim(1,-4,0,52),14,c.dim,false,center)
+    empty.TextWrapped=true
+    list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+    redraw=function()
+        table.clear(filtered)
+        groupButton.Text=menu=="Group" and "กลับ" or ((selectedGroup and data.groups[selectedGroup].name or "ทุกหมวด").."  ▾")
+        rankButton.Text=menu=="Rarity" and "กลับ" or ((selectedRank or "ทุกระดับ").."  ▾")
+        groupButton.TextColor3=(selectedGroup or menu=="Group") and c.lilac or c.dim
+        rankButton.TextColor3=(selectedRank or menu=="Rarity") and c.pink or c.dim
+        if menu then
+            local byGroup=menu=="Group"
+            summary.Text=byGroup and "เลือกด่านหรือหมวด" or "เลือกระดับความหายาก"
+            table.insert(filtered,{name=byGroup and "ทุกหมวด" or "ทุกระดับ"})
+            if byGroup then
+                for i,g in ipairs(data.groups) do table.insert(filtered,{name=g.name,value=i}) end
+            else
+                for _,r in ipairs(data.rarities) do table.insert(filtered,{name=r,value=r}) end
+            end
+        else
+            local q=string.lower(search.Text):match("^%s*(.-)%s*$")
+            for _,unit in ipairs(units) do
+                if (not selectedGroup or selectedGroup==unit.category)
+                    and (not selectedRank or selectedRank==unit.rarity)
+                    and string.find(unit.search,q,1,true) then
+                    table.insert(filtered,unit)
+                end
+            end
+            summary.Text=("พบ %d จาก %d ชื่อ   ·   รวมยูนิตกิจกรรม"):format(#filtered,#units)
+        end
+        empty.Visible=#filtered==0
+        list.CanvasPosition=Vector2.zero
+        list.CanvasSize=px(0,inset+math.max(54,#filtered*step))
+        paint()
+    end
+    -- Let filters scroll out of the way on short landscape screens.
+    v.onResize=function(_,height)
+        local short=height<410
+        inset=short and 125 or 0
+        filter.Parent=short and list or v.panel
+        filter.Position=short and px(0,0) or px(14,120)
+        filter.Size=dim(1,short and -5 or -28,0,125)
+        list.Position=px(14,245-inset)
+        list.Size=dim(1,-24,1,inset-258)
+        empty.Position=px(0,inset+5)
+        redraw()
+    end
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        menu=nil
+        redraw()
+    end)
+    v.onChange=function(index)
+        details.Visible=false
+        filter.Visible=index==4
+        if index==4 then paint() else search:ReleaseFocus() end
+    end
+    v.onResize(v.panel.Size.X.Offset,v.panel.Size.Y.Offset)
+
+    label(stages,"Guide","แตะด่านเพื่อดูยูนิต   ·   Speed เป็นค่าแนะนำ",px(2,0),dim(1,-6,0,30),14,c.dim,false)
+    for index,stage in ipairs(data.stages) do
+        local row=button(stages,"Stage"..index,"",px(0,38+60*(index-1)),dim(1,-5,0,54),c.raised,c.white,function()
+            v.open(4)
+            reset(index)
+        end)
+        local chip=frame(row,"Badge",px(10,9),px(36,36),c.track,10)
+        label(chip,"Number",("%02d"):format(index),px(0,0),dim(1,0,1,0),15,c.lilac,true,center)
+        label(row,"StageName",stage.name,px(57,4),dim(1,-68,0,25),15,c.white,true)
+        label(row,"Units",#data.groups[index].units.." ยูนิต",px(57,27),px(79,20),13,c.dim,false)
+        label(row,"Suggested","Speed "..v.compact(stage.recommended).."  ›",px(130,25),dim(1,-143,0,24),13,c.mint,true,right)
+    end
+    stages.CanvasSize=px(0,38+60*#data.stages)
+end
+-- END MODULE GUI/UnitDirectory
+
+-- MODULE GUI/UnitProgress
+-- Local readout only. Unknown values stay unknown, including on reload and respawn.
+modules["GUI/UnitProgress"] = function(app)
+    local v,player,data=app.view,app.player,app.catalog
+    local c,frame,label,fmt=v.c,v.frame,v.label,v.compact
+    local px,dim=UDim2.fromOffset,UDim2.new
+    local right=Enum.TextXAlignment.Right
+    local home,training=v.pages[1],v.pages[2]
+    local mainCount=0
+    for index in ipairs(data.stages) do mainCount+=#data.groups[index].units end
+
+    local function meter(parent,y,color)
+        local track=frame(parent,"Track",px(15,y),dim(1,-30,0,6),c.track,3)
+        local fill=frame(track,"Fill",px(0,0),dim(0,0,1,0),color,3)
+        return function(value,limit)
+            local ratio=value and limit and limit>0 and math.clamp(value/limit,0,1) or 0
+            fill.Size=dim(ratio,0,1,0)
+            fill.Visible=ratio>0
+        end
+    end
+    local function metric(parent,name,title,x,y,accent)
+        local card=frame(parent,name,dim(x,x==0 and 0 or 3,0,y),dim(0.5,-7,0,83),c.raised,14)
+        label(card,"Title",title,px(14,6),dim(1,-23,0,23),14,c.dim,false)
+        local value=label(card,"Value","—",px(14,27),dim(1,-20,0,30),20,accent,true)
+        local bar=meter(card,64,accent)
+        return function(n,cap)
+            value.Text=fmt(n).." / "..fmt(cap)
+            bar(n,cap)
+        end
+    end
+    local function fact(parent,name,y,title)
+        local row=frame(parent,name,px(0,y),dim(1,-5,0,44),c.raised,10)
+        label(row,"Title",title,px(13,0),dim(0.55,-13,1,0),14,c.dim,false)
+        return label(row,"Value","—",dim(0.55,0,0,0),dim(0.45,-13,1,0),15,c.white,true,right)
+    end
+    local function banner(parent,name,caption,leftColor,rightColor)
+        local hero=frame(parent,name,px(0,0),dim(1,-5,0,134),Color3.new(1,1,1),16)
+        v.gradient(hero,leftColor,rightColor)
+        label(hero,"Caption",caption,px(16,9),dim(0.55,-16,0,23),13,c.white,true)
+        local badge=frame(hero,"Badge",dim(1,-132,0,10),px(118,28),c.base,14)
+        badge.BackgroundTransparency=0.32
+        local chip=label(badge,"State","",px(0,0),dim(1,0,1,0),13,c.white,true,Enum.TextXAlignment.Center)
+        local value=label(hero,"Value","—",px(14,30),dim(1,-110,0,47),34,c.white,true)
+        local graphic=frame(hero,"Steps",dim(1,-84,0,44),px(68,34))
+        for i=1,5 do
+            local strip=frame(graphic,"Bar",px((i-1)*12,32-i*6),px(8,i*6),c.white,4)
+            strip.BackgroundTransparency=0.87-i*0.1
+        end
+        local subtitle=label(hero,"Goal","",px(16,77),dim(1,-29,0,29),14,c.white,false)
+        local bar=meter(hero,112,c.mint)
+        return value,chip,subtitle,bar
+    end
+    local speed,rebirth,goal,progress=banner(home,"SpeedBanner","SPEED",Color3.fromRGB(78,54,144),Color3.fromRGB(139,70,125))
+    local strip=frame(home,"Stats",px(0,145),dim(1,-5,0,69),c.raised,14)
+    local function stat(i,name,title)
+        local cell=frame(strip,name,dim(i/3,0,0,0),dim(1/3,0,1,0))
+        if i>0 then frame(cell,"Divider",px(0,13),dim(0,1,1,-26),c.edge) end
+        label(cell,"Title",title,px(0,7),dim(1,0,0,21),13,c.dim,false,Enum.TextXAlignment.Center)
+        return label(cell,"Value","—",px(2,27),dim(1,-4,0,30),17,c.white,true,Enum.TextXAlignment.Center)
+    end
+    local level=stat(0,"Level","เลเวลผู้เล่น")
+    local cash=stat(1,"Cash","เงินสด")
+    local packs=stat(2,"Packs","แพ็ก")
+    local treadmill=metric(home,"Treadmill","ลู่วิ่ง",0,225,c.lilac)
+    local base=metric(home,"Base","ระดับฐาน",0.5,225,c.pink)
+    local target=v.button(home,"GoalCard","",px(0,318),dim(1,-5,0,83),c.raised,c.white,function()
+        if v.goal then v.showUnit(v.goal) else v.open(4) end
+    end)
+    local targetTitle=label(target,"TargetTitle","",px(14,7),dim(1,-42,0,25),13,c.mint,true)
+    local targetName=label(target,"TargetName","",px(14,30),dim(1,-42,0,47),16,c.white,true)
+    targetName.TextWrapped=true
+    label(target,"Go","›",dim(1,-26,0,0),px(24,83),25,c.lilac,true)
+    local totals=frame(home,"MainTotals",px(0,411),dim(1,0,0,83))
+    local unlocked=metric(totals,"Unlocked","ยูนิตด่านหลัก",0,0,c.mint)
+    local claimed=metric(totals,"Claimed","รับรางวัลแล้ว",0.5,0,c.gold)
+    local status=label(home,"Source","",px(3,406),dim(1,-10,0,28),13,c.dim,false)
+    home.CanvasSize=px(0,435)
+
+    local combo,state,tap,comboBar=banner(training,"ComboBanner","TAP  /  COMBO",Color3.fromRGB(30,91,105),Color3.fromRGB(64,68,139))
+    local rate=fact(training,"Rate",145,"ค่าฝึกพื้นฐาน / วินาที")
+    local capacity=fact(training,"Capacity",195,"ช่องฐานตามระดับ")
+    local step=fact(training,"Tutorial",245,"บทสอน")
+    local boost=fact(training,"CashMultiplier",295,"โบนัสเงิน Rebirth")
+    label(training,"Tiers","คอมโบลู่วิ่ง",px(2,350),dim(1,-5,0,26),15,c.white,true)
+    local hits={1,5,10,20}
+    local tiers={}
+    for i,n in ipairs(hits) do
+        local box=frame(training,"Tier"..i,dim((i-1)/4,0,0,381),dim(0.25,-5,0,64),c.raised,11)
+        label(box,"Hits",n.." ครั้ง",px(0,5),dim(1,0,0,22),13,c.dim,false,Enum.TextXAlignment.Center)
+        tiers[i]=label(box,"Multiplier","×"..(i+1),px(0,25),dim(1,0,0,30),19,c.lilac,true,Enum.TextXAlignment.Center)
+    end
+    local note=label(training,"Note","โบนัสเพิ่ม Speed ที่สะสมบนลู่ • ปุ่ม TAP! อยู่ในหน้าฝึกของเกม",px(3,451),dim(1,-11,0,53),14,c.dim,false)
+    note.TextWrapped=true
+    training.CanvasSize=px(0,510)
+
+    local function read(key)
+        local raw=player:GetAttribute(key)
+        if raw~=nil then return raw end
+        local board=player:FindFirstChild("leaderstats")
+        local item=board and board:FindFirstChild(key)
+        if item and (item:IsA("NumberValue") or item:IsA("IntValue") or item:IsA("StringValue") or item:IsA("BoolValue")) then
+            return item.Value
+        end
+        return nil
+    end
+    local function number(key)
+        local raw=read(key)
+        if type(raw)=="string" then
+            if key=="TreadmillLevel" then raw=raw:gsub("^Level","") end
+            raw=tonumber((raw:gsub(",","")))
+        end
+        if type(raw)=="number" and raw>=0 and raw<math.huge then return raw end
+        return nil
+    end
+    local function render()
+        if not v.panel.Visible then return end
+        local sp,rb=number("Speed"),number("Rebirths")
+        local tl,bl=number("TreadmillLevel"),number("BaseUpgradeLevel")
+        local nextGoal=rb and 2e6*6^rb
+        local unit=v.goal
+        local stage=unit and data.stages[unit.category]
+        speed.Text=fmt(sp)
+        rebirth.Text="Rebirth  "..fmt(rb)
+        if nextGoal and nextGoal<math.huge then
+            if sp and sp>=nextGoal then
+                goal.Text="ถึงเป้า Speed สำหรับ Rebirth แล้ว"
+            else
+                goal.Text="เป้า Rebirth   "..fmt(nextGoal)..(sp and "    ·    ขาด "..fmt(nextGoal-sp) or "")
+            end
+        elseif stage then
+            nextGoal=stage.recommended
+            goal.Text="Speed แนะนำ  "..data.groups[unit.category].name.."   ·   "..fmt(nextGoal)
+        else
+            goal.Text="รอข้อมูล Rebirth จากเกม"
+        end
+        progress(sp,nextGoal)
+        level.Text=fmt(number("Level"))
+        cash.Text=fmt(number("Cash"))
+        packs.Text=fmt(number("Packs"))
+        treadmill(tl,#data.trainingRates)
+        base(bl,24)
+        targetTitle.Text=unit and "เป้าหมาย   ·   "..data.groups[unit.category].name.."   /   "..unit.rarity or "สมุดยูนิต   ·   "..mainCount.." ชื่อในด่านหลัก"
+        targetName.Text=unit and unit.name or "เลือกยูนิตเพื่อปักหมุดที่นี่"
+        local owned,rewards=number("MainUnitsUnlocked"),number("MainRewardsClaimed")
+        totals.Visible=owned~=nil or rewards~=nil
+        unlocked(owned,mainCount)
+        claimed(rewards,mainCount)
+        status.Position=px(3,totals.Visible and 499 or 406)
+        home.CanvasSize=px(0,totals.Visible and 528 or 435)
+        status.Text="—  =  ยังไม่มีค่าจากเกม     ·     เลเวลสูงสุด 5,000"
+
+        local trainingState=read("TrainingOnTreadmill")
+        local count=number("TreadmillCombo")
+        local active=trainingState~=nil and trainingState~=false
+        local boosted=read("TreadmillBoosted")==true
+        state.Text=if active then (boosted and "บูสต์ทำงาน" or "กำลังฝึก") else "ลู่วิ่ง"
+        combo.Text=count and fmt(count).." ครั้ง" or "—"
+        local nextHit, mult, nextMult=20,1,1
+        for i,n in ipairs(hits) do
+            local met=count and count>=n
+            tiers[i].TextColor3=met and c.mint or c.dim
+            if met then mult=i+1 elseif nextHit==20 then nextHit=n end
+            if count and count+1>=n then nextMult=i+1 end
+        end
+        if count then
+            tap.Text=if count>=20 then "คอมโบสูงสุด  ×5" else
+                ("คอมโบ ×%d   ·   TAP ถัดไป ×%d"):format(mult,nextMult)
+        else
+            tap.Text="รอค่าคอมโบจากเกม"
+        end
+        comboBar(count,nextHit)
+        rate.Text=tl==0 and "ยังล็อกอยู่" or fmt(data.trainingRates[tl])
+        capacity.Text=fmt(bl and (8+math.min(bl,24)))
+        step.Text=read("TutorialComplete")==true and "จบแล้ว" or fmt(number("TutorialStep")).." / 15"
+        boost.Text=rb and "×"..fmt(1+rb*0.5) or "—"
+    end
+    v.panel:GetPropertyChangedSignal("Visible"):Connect(render)
+    local elapsed=0
+    v.listen(game:GetService("RunService").Heartbeat,function(dt)
+        elapsed+=dt
+        if elapsed>=0.5 then
+            elapsed=0
+            if v.selected and v.selected<=2 then render() end
+        end
+    end)
+    local directoryChanged=v.onChange
+    v.onChange=function(index)
+        directoryChanged(index)
+        if index<=2 then render() end
+    end
+    v.open(1)
+end
+-- END MODULE GUI/UnitProgress
+
 -- MODULE Core/Config
 modules["Core/Config"] = function(app)
     -- คลังอาวุธอยู่ในหน้าสถิติฟาร์ม  •  เพิ่มรายการจากข้อมูลเกมที่โหลดแล้ว
@@ -14767,6 +15828,15 @@ local function main(modules)
             app.failed[name] = true
             warn("[Moodeng Hunt 6.1] "..message)
             recover(name)
+        end
+
+        -- This place has a separate, read-only dashboard. Never start Hunt here.
+        if game.PlaceId == 133151378618377 then
+            mount("Data/UnitCatalog")
+            mount("GUI/UnitPanel")
+            mount("GUI/UnitDirectory")
+            mount("GUI/UnitProgress")
+            return
         end
 
         mount("Core/Config")
